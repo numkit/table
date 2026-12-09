@@ -71,6 +71,18 @@ constexpr BuiltinEntry kTableNsOnlyEntries[] = {
     sys::entryMultiOpts<"join", 2u, 2u, static_cast<JoinFn>(&join)>(),
 };
 
+constexpr HelpItem kTableHelp[] = {
+    {"table", "table(var1, var2, ...)", "Construct tabular container"},
+    {"timetable", "timetable(rowTimes, var1, ...)", "Time-indexed tabular container"},
+    {"categorical", "categorical(A)", "Categorical array"},
+    {"innerjoin", "innerjoin(A, B)", "Inner join of two tables"},
+    {"outerjoin", "outerjoin(A, B)", "Outer join of two tables"},
+    {"stack", "stack(T, vars)", "Stack table columns into indicator/value variables"},
+    {"unstack", "unstack(T, dvar, ivar)", "Unstack rows into separate table columns"},
+    {"varfun", "varfun(@fn, T)", "Apply function to table variables"},
+    {"rowfun", "rowfun(@fn, T)", "Apply function to table rows"},
+};
+
 } // namespace
 
 void install(PluginContext &ctx)
@@ -79,6 +91,8 @@ void install(PluginContext &ctx)
     ctx.registerFunctions("table", keel::ArrayRef<BuiltinEntry>(kTableNsOnlyEntries));
     ctx.registerFunctions("", keel::ArrayRef<BuiltinEntry>(kTableEntries));
     detail::registerTableClasses(ctx);
+    ctx.registerHelpTopic("table", "Tables, timetables, joins, and categorical arrays.",
+                          false, keel::ArrayRef<HelpItem>(kTableHelp));
 }
 
 } // namespace numkit::table
