@@ -10,6 +10,7 @@
 #include <keel/math.h>
 #include <keel/memory.h>
 
+#include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 
 namespace numkit::table {
@@ -136,14 +137,13 @@ void methodRmmissing(Value &self, keel::ArrayRef<Value> args, keel::usize nargou
     keel::Allocator *alloc = detail::effAlloc(mr);
     keel::Array<keel::usize> checkCols(alloc);
     keel::usize minNumMissing = 1u;
-    for (keel::usize i = 0u; i + 1u < args.size(); i += 2u) {
-        if (!args[i].isText()) continue;
-        keel::String key = args[i].toString();
-        if (key.equals_ignore_ascii_case("DataVariables"))
-            checkCols = detail::resolveTableSubscript(args[i + 1u], p->width(), p->varNames, true, "rmmissing");
-        else if (key.equals_ignore_ascii_case("MinNumMissing"))
-            minNumMissing = keel::as<keel::usize>(keel::max(1.0, args[i + 1u].toScalar()));
-    }
+    argcheck::ArgParser(args, "rmmissing", 2u)
+        .unknownTag("unknownOption")
+        .parse(
+            argcheck::optCustom("DataVariables", [&](const Value &val) {
+                checkCols = detail::resolveTableSubscript(val, p->width(), p->varNames, true, "rmmissing");
+            }),
+            argcheck::optSize(minNumMissing, "MinNumMissing", 1.0));
     if (checkCols.empty()) {
         checkCols.resize(p->width());
         keel::iota(checkCols.begin(), checkCols.end(), keel::usize{0});

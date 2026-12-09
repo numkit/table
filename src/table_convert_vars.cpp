@@ -65,26 +65,24 @@ void applyTableMetaOpts(TablePayload *p,
                         const char *fn,
                         keel::Allocator *alloc)
 {
-    for (keel::usize i = 0u; i + 1u < opts.size(); i += 2u) {
-        keel::String key = opts[i].toString();
-        const Value &val = opts[i + 1u];
-        if (key.equals_ignore_ascii_case("VariableNames")) {
-            auto vn = TablePayload::extractNames(val, fn, "VariableNames", alloc);
-            TablePayload::validateUniqueNames(vn, nc, fn, "VariableNames");
-            p->varNames = keel::move(vn);
-        } else if (key.equals_ignore_ascii_case("RowNames")) {
-            auto rn = TablePayload::extractNames(val, fn, "RowNames", alloc);
-            TablePayload::validateUniqueNames(rn, nr, fn, "RowNames");
-            p->rowNames = keel::move(rn);
-        } else if (key.equals_ignore_ascii_case("DimensionNames")) {
-            auto dn = TablePayload::extractNames(val, fn, "DimensionNames", alloc);
-            TablePayload::validateUniqueNames(dn, 2u, fn, "DimensionNames");
-            p->dimNames = keel::move(dn);
-        } else {
-            throw Error(keel::format("{}: unrecognized parameter '{}'", fn, key),
-                        0, 0, fn, "", keel::format("numkit:{}:unknownOption", fn));
-        }
-    }
+    argcheck::ArgParser(opts, fn, 2u)
+        .unknownTag("unknownOption")
+        .parse(
+            argcheck::optCustom("VariableNames", [&](const Value &val) {
+                auto vn = TablePayload::extractNames(val, fn, "VariableNames", alloc);
+                TablePayload::validateUniqueNames(vn, nc, fn, "VariableNames");
+                p->varNames = keel::move(vn);
+            }),
+            argcheck::optCustom("RowNames", [&](const Value &val) {
+                auto rn = TablePayload::extractNames(val, fn, "RowNames", alloc);
+                TablePayload::validateUniqueNames(rn, nr, fn, "RowNames");
+                p->rowNames = keel::move(rn);
+            }),
+            argcheck::optCustom("DimensionNames", [&](const Value &val) {
+                auto dn = TablePayload::extractNames(val, fn, "DimensionNames", alloc);
+                TablePayload::validateUniqueNames(dn, 2u, fn, "DimensionNames");
+                p->dimNames = keel::move(dn);
+            }));
 }
 
 } // namespace
@@ -108,6 +106,11 @@ Value istabular(const Value &x, keel::Allocator *mr)
     const bool ok = detail::tableCst(x) != nullptr
                  || (x.isObject() && x.objectClassNameRef() == "timetable");
     return Value::logicalScalar(ok, mr);
+}
+
+Value iscategorical(const Value &x, keel::Allocator *mr)
+{
+    return Value::logicalScalar(x.isObject() && x.objectClassNameRef() == "categorical", mr);
 }
 
 Value height(const Value &t, keel::Allocator *mr)
@@ -204,17 +207,13 @@ Value struct2table(const Value &s, keel::ArrayRef<Value> opts, keel::Allocator *
     keel::Allocator *alloc = detail::effAlloc(mr);
     bool asArray = false;
     keel::Array<keel::String> rnames(alloc);
-    for (keel::usize i = 0u; i + 1u < opts.size(); i += 2u) {
-        keel::String key = opts[i].toString();
-        const Value &val = opts[i + 1u];
-        if (key.equals_ignore_ascii_case("AsArray"))
-            asArray = val.toBool();
-        else if (key.equals_ignore_ascii_case("RowNames"))
-            rnames = TablePayload::extractNames(val, "struct2table", "RowNames", alloc);
-        else
-            throw Error(keel::format("struct2table: unrecognized parameter '{}'", key),
-                        0, 0, "struct2table", "", "numkit:struct2table:unknownOption");
-    }
+    argcheck::ArgParser(opts, "struct2table", 2u)
+        .unknownTag("unknownOption")
+        .parse(
+            argcheck::optBool(asArray, "AsArray"),
+            argcheck::optCustom("RowNames", [&](const Value &val) {
+                rnames = TablePayload::extractNames(val, "struct2table", "RowNames", alloc);
+            }));
     auto fnames = s.fieldNamesInOrder();
     auto p = keel::make_arc_in<TablePayload>(alloc, alloc);
     p->varNames.reserve(fnames.size());
@@ -259,14 +258,9 @@ Value table2struct(const Value &t, keel::ArrayRef<Value> opts, keel::Allocator *
         argcheck::checkNargin(1u + opts.size(), 1u, 3u, "table2struct");
     const TablePayload *p = requireTable(t, "table2struct");
     bool toScalar = false;
-    for (keel::usize i = 0u; i + 1u < opts.size(); i += 2u) {
-        keel::String key = opts[i].toString();
-        if (key.equals_ignore_ascii_case("ToScalar"))
-            toScalar = opts[i + 1u].toBool();
-        else
-            throw Error(keel::format("table2struct: unrecognized parameter '{}'", key),
-                        0, 0, "table2struct", "", "numkit:table2struct:unknownOption");
-    }
+    argcheck::ArgParser(opts, "table2struct", 2u)
+        .unknownTag("unknownOption")
+        .parse(argcheck::optBool(toScalar, "ToScalar"));
     if (toScalar) {
         Value s = Value::structure(mr);
         for (keel::usize j = 0u; j < p->width(); ++j)

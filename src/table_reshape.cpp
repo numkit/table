@@ -9,6 +9,7 @@
 #include <keel/math.h>
 #include <keel/memory.h>
 
+#include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 
 namespace numkit::table {
@@ -97,9 +98,12 @@ Value splitvars(const Value &t, keel::ArrayRef<Value> opts, keel::Allocator *mr)
         targetCols.resize(p->width());
         keel::iota(targetCols.begin(), targetCols.end(), keel::usize{0});
     }
-    for (keel::usize i = optStart; i + 1u < opts.size(); i += 2u) {
-        if (opts[i].isText() && opts[i].toString().equals_ignore_ascii_case("NewVariableNames"))
-            explicitNames = TablePayload::extractNames(opts[i + 1u], "splitvars", "NewVariableNames", alloc);
+    if (optStart < opts.size()) {
+        argcheck::ArgParser(opts.slice(optStart), "splitvars", 2u + optStart)
+            .unknownTag("unknownOption")
+            .parse(argcheck::optCustom("NewVariableNames", [&](const Value &val) {
+                explicitNames = TablePayload::extractNames(val, "splitvars", "NewVariableNames", alloc);
+            }));
     }
     keel::Array<keel::u8> isTarget(alloc);
     isTarget.assign(p->width(), 0u);
@@ -144,14 +148,11 @@ Value mergevars(const Value &t, const Value &vars, keel::ArrayRef<Value> opts, k
         return makeTableValue(p->cloneTable(alloc), mr);
     keel::String newName(alloc);
     bool mergeAsCell = false;
-    for (keel::usize i = 0u; i + 1u < opts.size(); i += 2u) {
-        if (!opts[i].isText()) continue;
-        keel::String key = opts[i].toString();
-        if (key.equals_ignore_ascii_case("NewVariableName"))
-            newName = keel::String::from(opts[i + 1u].toString().as_ref(), alloc);
-        else if (key.equals_ignore_ascii_case("MergeAsCell"))
-            mergeAsCell = opts[i + 1u].toBool();
-    }
+    argcheck::ArgParser(opts, "mergevars", 3u)
+        .unknownTag("unknownOption")
+        .parse(
+            argcheck::optString(newName, "NewVariableName"),
+            argcheck::optBool(mergeAsCell, "MergeAsCell"));
     if (newName.empty())
         newName = p->varNames[mIdx[0]].clone(alloc);
 
@@ -206,18 +207,15 @@ void stack(const Value &t, const Value &vars, keel::ArrayRef<Value> opts,
     keel::String dataVarName(alloc), indVarName(alloc);
     keel::Array<keel::usize> constCols(alloc);
     bool hasConstCols = false;
-    for (keel::usize i = 0u; i + 1u < opts.size(); i += 2u) {
-        if (!opts[i].isText()) continue;
-        keel::String key = opts[i].toString();
-        if (key.equals_ignore_ascii_case("NewDataVariableName"))
-            dataVarName = keel::String::from(opts[i + 1u].toString().as_ref(), alloc);
-        else if (key.equals_ignore_ascii_case("IndexVariableName"))
-            indVarName = keel::String::from(opts[i + 1u].toString().as_ref(), alloc);
-        else if (key.equals_ignore_ascii_case("ConstantVariables")) {
-            constCols = detail::resolveTableSubscript(opts[i + 1u], p->width(), p->varNames, true, "stack");
-            hasConstCols = true;
-        }
-    }
+    argcheck::ArgParser(opts, "stack", 3u)
+        .unknownTag("unknownOption")
+        .parse(
+            argcheck::optString(dataVarName, "NewDataVariableName"),
+            argcheck::optString(indVarName, "IndexVariableName"),
+            argcheck::optCustom("ConstantVariables", [&](const Value &val) {
+                constCols = detail::resolveTableSubscript(val, p->width(), p->varNames, true, "stack");
+                hasConstCols = true;
+            }));
     if (!hasConstCols) {
         keel::Array<keel::u8> isStacked(alloc);
         isStacked.assign(p->width(), 0u);
@@ -278,12 +276,12 @@ void unstack(const Value &t, const Value &vars, const Value &ivar,
 
     keel::Array<keel::usize> groupCols(alloc);
     bool hasGroupOpt = false;
-    for (keel::usize i = 0u; i + 1u < opts.size(); i += 2u) {
-        if (opts[i].isText() && opts[i].toString().equals_ignore_ascii_case("GroupingVariables")) {
-            groupCols = detail::resolveTableSubscript(opts[i + 1u], p->width(), p->varNames, true, "unstack");
+    argcheck::ArgParser(opts, "unstack", 4u)
+        .unknownTag("unknownOption")
+        .parse(argcheck::optCustom("GroupingVariables", [&](const Value &val) {
+            groupCols = detail::resolveTableSubscript(val, p->width(), p->varNames, true, "unstack");
             hasGroupOpt = true;
-        }
-    }
+        }));
     if (!hasGroupOpt) {
         keel::Array<keel::u8> used(alloc);
         used.assign(p->width(), 0u);

@@ -226,15 +226,7 @@ static keel::String inferCallerVarName(const Value &col,
         ctx->forEachEnvVar(caller, [&](keel::StringRef vname, const Value &vval) {
             if (!inferredName.empty() || vname == "ans")
                 return;
-            bool samePtr = false;
-            if (!col.isScalar() && !vval.isScalar() && col.type() == vval.type()
-                && col.isComplex() == vval.isComplex()
-                && (col.isNumeric() || col.isLogical() || col.isChar())
-                && col.rawData() != nullptr) {
-                samePtr = (vval.rawData() == col.rawData());
-            } else if (col.isObject() && col.objectStateConst() != nullptr && vval.isObject()) {
-                samePtr = (vval.objectStateConst() == col.objectStateConst());
-            }
+            const bool samePtr = col.sharesStorageWith(vval);
             if (samePtr && p->findVar(vname) < 0)
                 inferredName = keel::String::from(vname, alloc);
         });
@@ -255,20 +247,21 @@ static Value makeTableSized(keel::ArrayRef<Value> args, keel::Allocator *mr, kee
     const keel::usize nc = keel::as<keel::usize>(keel::max(0.0, keel::round(szD[1])));
     p->nrows = nr;
     keel::Array<keel::String> vtypes(alloc), vnames(alloc), rnames(alloc), dnames(alloc);
-    for (keel::usize i = 2u; i + 1u < args.size(); i += 2u) {
-        keel::String key = args[i].toString();
-        if (key.equals_ignore_ascii_case("VariableTypes"))
-            vtypes = TablePayload::extractNames(args[i + 1u], "table", "VariableTypes", alloc);
-        else if (key.equals_ignore_ascii_case("VariableNames"))
-            vnames = TablePayload::extractNames(args[i + 1u], "table", "VariableNames", alloc);
-        else if (key.equals_ignore_ascii_case("RowNames"))
-            rnames = TablePayload::extractNames(args[i + 1u], "table", "RowNames", alloc);
-        else if (key.equals_ignore_ascii_case("DimensionNames"))
-            dnames = TablePayload::extractNames(args[i + 1u], "table", "DimensionNames", alloc);
-        else
-            throw Error(keel::format("table: unrecognized parameter name '{}'", key),
-                        0, 0, "table", "", "numkit:table:unknownOption");
-    }
+    argcheck::ArgParser(args.slice(2u), "table", 3u)
+        .unknownTag("unknownOption")
+        .parse(
+            argcheck::optCustom("VariableTypes", [&](const Value &val) {
+                vtypes = TablePayload::extractNames(val, "table", "VariableTypes", alloc);
+            }),
+            argcheck::optCustom("VariableNames", [&](const Value &val) {
+                vnames = TablePayload::extractNames(val, "table", "VariableNames", alloc);
+            }),
+            argcheck::optCustom("RowNames", [&](const Value &val) {
+                rnames = TablePayload::extractNames(val, "table", "RowNames", alloc);
+            }),
+            argcheck::optCustom("DimensionNames", [&](const Value &val) {
+                dnames = TablePayload::extractNames(val, "table", "DimensionNames", alloc);
+            }));
     if (vtypes.size() != nc)
         throw Error("table: 'VariableTypes' must specify one type per variable",
                     0, 0, "table", "", "numkit:table:invalidVariableTypes");
@@ -341,30 +334,35 @@ Value makeTableWithEnv(keel::ArrayRef<Value> args,
         p->varNames.push_back(inferred.empty() ? keel::format_alloc(alloc, "Var{}", j + 1u) : keel::move(inferred));
     }
 
-    for (keel::usize i = dataEnd; i + 1u < args.size(); i += 2u) {
-        keel::String key = args[i].toString();
-        const Value &val = args[i + 1u];
-        if (key.equals_ignore_ascii_case("VariableNames")) {
-            auto vn = TablePayload::extractNames(val, "table", "VariableNames", alloc);
-            TablePayload::validateUniqueNames(vn, p->cols.size(), "table", "VariableNames");
-            p->varNames = keel::move(vn);
-        } else if (key.equals_ignore_ascii_case("RowNames")) {
-            if (val.isEmpty()) {
-                p->rowNames.clear();
-            } else {
-                auto rn = TablePayload::extractNames(val, "table", "RowNames", alloc);
-                TablePayload::validateUniqueNames(rn, p->nrows, "table", "RowNames");
-                p->rowNames = keel::move(rn);
-            }
-        } else if (key.equals_ignore_ascii_case("DimensionNames")) {
-            auto dn = TablePayload::extractNames(val, "table", "DimensionNames", alloc);
-            TablePayload::validateUniqueNames(dn, 2u, "table", "DimensionNames");
-            p->dimNames = keel::move(dn);
-        } else if (key.equals_ignore_ascii_case("VariableUnits")) {
-            p->varUnits = TablePayload::extractNames(val, "table", "VariableUnits", alloc);
-        } else if (key.equals_ignore_ascii_case("VariableDescriptions")) {
-            p->varDescriptions = TablePayload::extractNames(val, "table", "VariableDescriptions", alloc);
-        }
+    if (dataEnd < args.size()) {
+        argcheck::ArgParser(args.slice(dataEnd), "table", 1u + dataEnd)
+            .unknownTag("unknownOption")
+            .parse(
+                argcheck::optCustom("VariableNames", [&](const Value &val) {
+                    auto vn = TablePayload::extractNames(val, "table", "VariableNames", alloc);
+                    TablePayload::validateUniqueNames(vn, p->cols.size(), "table", "VariableNames");
+                    p->varNames = keel::move(vn);
+                }),
+                argcheck::optCustom("RowNames", [&](const Value &val) {
+                    if (val.isEmpty()) {
+                        p->rowNames.clear();
+                    } else {
+                        auto rn = TablePayload::extractNames(val, "table", "RowNames", alloc);
+                        TablePayload::validateUniqueNames(rn, p->nrows, "table", "RowNames");
+                        p->rowNames = keel::move(rn);
+                    }
+                }),
+                argcheck::optCustom("DimensionNames", [&](const Value &val) {
+                    auto dn = TablePayload::extractNames(val, "table", "DimensionNames", alloc);
+                    TablePayload::validateUniqueNames(dn, 2u, "table", "DimensionNames");
+                    p->dimNames = keel::move(dn);
+                }),
+                argcheck::optCustom("VariableUnits", [&](const Value &val) {
+                    p->varUnits = TablePayload::extractNames(val, "table", "VariableUnits", alloc);
+                }),
+                argcheck::optCustom("VariableDescriptions", [&](const Value &val) {
+                    p->varDescriptions = TablePayload::extractNames(val, "table", "VariableDescriptions", alloc);
+                }));
     }
     return makeTableValue(keel::move(p), mr);
 }
@@ -405,19 +403,25 @@ Value makeTimetableWithEnv(keel::ArrayRef<Value> args,
         p->varNames.push_back(inferred.empty() ? keel::format_alloc(alloc, "Var{}", j - startCol + 1u)
                                                : keel::move(inferred));
     }
-    for (keel::usize i = dataEnd; i + 1u < args.size(); i += 2u) {
-        keel::String key = args[i].toString();
-        const Value &val = args[i + 1u];
-        if (key.equals_ignore_ascii_case("VariableNames")) {
-            p->varNames = TablePayload::extractNames(val, "timetable", "VariableNames", alloc);
-        } else if (key.equals_ignore_ascii_case("RowTimes")) {
-            p->rowTimes = val;
-            p->nrows = val.numel();
-        } else if (key.equals_ignore_ascii_case("DimensionNames")) {
-            p->dimNames = TablePayload::extractNames(val, "timetable", "DimensionNames", alloc);
-            if (!p->dimNames.empty())
-                p->rowTimesName = p->dimNames[0].clone(alloc);
-        }
+    if (dataEnd < args.size()) {
+        argcheck::ArgParser(args.slice(dataEnd), "timetable", 1u + dataEnd)
+            .unknownTag("unknownOption")
+            .parse(
+                argcheck::optCustom("VariableNames", [&](const Value &val) {
+                    p->varNames = TablePayload::extractNames(val, "timetable", "VariableNames", alloc);
+                }),
+                argcheck::optCustom("RowTimes", [&](const Value &val) {
+                    p->rowTimes = val;
+                    p->nrows = val.numel();
+                }),
+                argcheck::optCustom("DimensionNames", [&](const Value &val) {
+                    p->dimNames = TablePayload::extractNames(val, "timetable", "DimensionNames", alloc);
+                    if (!p->dimNames.empty())
+                        p->rowTimesName = p->dimNames[0].clone(alloc);
+                }),
+                argcheck::optCustom("RowNames", [](const Value &) {}),
+                argcheck::optCustom("VariableUnits", [](const Value &) {}),
+                argcheck::optCustom("VariableDescriptions", [](const Value &) {}));
     }
     return makeTableValue(keel::move(p), mr);
 }

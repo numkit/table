@@ -87,6 +87,8 @@ TEST(TableCppApiTest, ConstructPredicatesAndConversions)
     EXPECT_TRUE(tbl::istable(t).toBool());
     EXPECT_FALSE(tbl::istimetable(t).toBool());
     EXPECT_TRUE(tbl::istabular(t).toBool());
+    EXPECT_FALSE(tbl::iscategorical(t).toBool());
+    EXPECT_FALSE(tbl::iscategorical(Value::scalar(1.0)).toBool());
     EXPECT_DOUBLE_EQ(tbl::height(t).toScalar(), 3.0);
     EXPECT_DOUBLE_EQ(tbl::width(t).toScalar(), 2.0);
 
@@ -182,6 +184,11 @@ TEST(TableCppApiTest, JoinsStackUnstackAndCategorical)
     const Value cats = tbl::categorical(makeColVec({2.0, 1.0}), keel::ArrayRef<Value>(catOpts, 2u));
     EXPECT_EQ(cats.stringElem(0u), "high");
     EXPECT_EQ(cats.stringElem(1u), "low");
+    EXPECT_FALSE(tbl::iscategorical(cats).toBool());
+
+    auto catState = keel::make_arc<numkit::ObjectState>();
+    const Value catObj = Value::object("categorical", keel::move(catState), false);
+    EXPECT_TRUE(tbl::iscategorical(catObj).toBool());
 }
 
 TEST(TableCppApiTest, LitePluginContextIndexingAndVarfunRowfun)

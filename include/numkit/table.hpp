@@ -88,6 +88,14 @@ NUMKIT_TABLE_API void install(PluginContext &ctx);
     const Value &x,
     keel::Allocator *mr = nullptr);
 
+/// @brief Test whether \p x is a `categorical` object.
+/// @param x   Input Value to inspect.
+/// @param mr  Memory resource for output allocation (`nullptr` for process default).
+/// @return    Logical scalar Value.
+[[nodiscard]] NUMKIT_TABLE_API Value iscategorical(
+    const Value &x,
+    keel::Allocator *mr = nullptr);
+
 /// @brief Return the number of rows of a tabular container or array (`h = height(T)`).
 /// @param t   Input table, timetable, or array.
 /// @param mr  Memory resource for output allocation (`nullptr` for process default).

@@ -6,6 +6,7 @@
 #include <keel/algo.h>
 #include <keel/format.h>
 
+#include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 
 namespace numkit::table {
@@ -74,18 +75,17 @@ Value varfun(const Value &func, const Value &t, keel::ArrayRef<Value> opts,
     keel::Array<keel::usize> inCols(alloc), groupCols(alloc);
     bool hasIn = false;
     keel::String outFmt = keel::String::from("table", alloc);
-    for (keel::usize i = 0u; i + 1u < opts.size(); i += 2u) {
-        if (!opts[i].isText()) continue;
-        keel::String key = opts[i].toString();
-        if (key.equals_ignore_ascii_case("InputVariables")) {
-            inCols = detail::resolveTableSubscript(opts[i + 1u], p->width(), p->varNames, true, "varfun");
-            hasIn = true;
-        } else if (key.equals_ignore_ascii_case("GroupingVariables")) {
-            groupCols = detail::resolveTableSubscript(opts[i + 1u], p->width(), p->varNames, true, "varfun");
-        } else if (key.equals_ignore_ascii_case("OutputFormat")) {
-            outFmt = keel::String::from(opts[i + 1u].toString().as_ref(), alloc);
-        }
-    }
+    argcheck::ArgParser(opts, "varfun", 3u)
+        .unknownTag("unknownOption")
+        .parse(
+            argcheck::optCustom("InputVariables", [&](const Value &val) {
+                inCols = detail::resolveTableSubscript(val, p->width(), p->varNames, true, "varfun");
+                hasIn = true;
+            }),
+            argcheck::optCustom("GroupingVariables", [&](const Value &val) {
+                groupCols = detail::resolveTableSubscript(val, p->width(), p->varNames, true, "varfun");
+            }),
+            argcheck::optString(outFmt, "OutputFormat"));
     if (!hasIn) {
         keel::Array<keel::u8> isGrp(alloc);
         isGrp.assign(p->width(), 0u);
@@ -178,19 +178,18 @@ Value rowfun(const Value &func, const Value &t, keel::ArrayRef<Value> opts,
     bool hasIn = false;
     keel::String outFmt = keel::String::from("table", alloc);
     keel::String outVarName = keel::String::from("Var1", alloc);
-    for (keel::usize i = 0u; i + 1u < opts.size(); i += 2u) {
-        if (!opts[i].isText()) continue;
-        keel::String key = opts[i].toString();
-        if (key.equals_ignore_ascii_case("InputVariables")) {
-            inCols = detail::resolveTableSubscript(opts[i + 1u], p->width(), p->varNames, true, "rowfun");
-            hasIn = true;
-        } else if (key.equals_ignore_ascii_case("OutputFormat")) {
-            outFmt = keel::String::from(opts[i + 1u].toString().as_ref(), alloc);
-        } else if (key.equals_ignore_ascii_case("OutputVariableNames")) {
-            auto names = TablePayload::extractNames(opts[i + 1u], "rowfun", "OutputVariableNames", alloc);
-            if (!names.empty()) outVarName = keel::move(names[0]);
-        }
-    }
+    argcheck::ArgParser(opts, "rowfun", 3u)
+        .unknownTag("unknownOption")
+        .parse(
+            argcheck::optCustom("InputVariables", [&](const Value &val) {
+                inCols = detail::resolveTableSubscript(val, p->width(), p->varNames, true, "rowfun");
+                hasIn = true;
+            }),
+            argcheck::optString(outFmt, "OutputFormat"),
+            argcheck::optCustom("OutputVariableNames", [&](const Value &val) {
+                auto names = TablePayload::extractNames(val, "rowfun", "OutputVariableNames", alloc);
+                if (!names.empty()) outVarName = keel::move(names[0]);
+            }));
     if (!hasIn) {
         inCols.resize(p->width());
         keel::iota(inCols.begin(), inCols.end(), keel::usize{0});

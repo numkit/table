@@ -32,22 +32,21 @@ JoinKeySpec parseJoinKeys(const TablePayload *lp, const TablePayload *rp,
 {
     JoinKeySpec spec(alloc);
     keel::Array<keel::String> leftKeys(alloc), rightKeys(alloc);
-    for (keel::usize i = 0u; i + 1u < opts.size(); i += 2u) {
-        if (!opts[i].isText()) continue;
-        keel::String k = opts[i].toString();
-        if (k.equals_ignore_ascii_case("Keys")) {
-            leftKeys = TablePayload::extractNames(opts[i + 1u], fn, "Keys", alloc);
-            rightKeys = leftKeys.clone(alloc);
-        } else if (k.equals_ignore_ascii_case("LeftKeys")) {
-            leftKeys = TablePayload::extractNames(opts[i + 1u], fn, "LeftKeys", alloc);
-        } else if (k.equals_ignore_ascii_case("RightKeys")) {
-            rightKeys = TablePayload::extractNames(opts[i + 1u], fn, "RightKeys", alloc);
-        } else if (k.equals_ignore_ascii_case("MergeKeys")) {
-            spec.mergeKeys = opts[i + 1u].toBool();
-        } else if (k.equals_ignore_ascii_case("Type")) {
-            spec.joinType = keel::String::from(opts[i + 1u].toString().as_ref(), alloc);
-        }
-    }
+    argcheck::ArgParser(opts, fn, 3u)
+        .unknownTag("unknownOption")
+        .parse(
+            argcheck::optCustom("Keys", [&](const Value &val) {
+                leftKeys = TablePayload::extractNames(val, fn, "Keys", alloc);
+                rightKeys = leftKeys.clone(alloc);
+            }),
+            argcheck::optCustom("LeftKeys", [&](const Value &val) {
+                leftKeys = TablePayload::extractNames(val, fn, "LeftKeys", alloc);
+            }),
+            argcheck::optCustom("RightKeys", [&](const Value &val) {
+                rightKeys = TablePayload::extractNames(val, fn, "RightKeys", alloc);
+            }),
+            argcheck::optBool(spec.mergeKeys, "MergeKeys"),
+            argcheck::optString(spec.joinType, "Type"));
     if (leftKeys.empty()) {
         for (const auto &vn : lp->varNames) {
             if (rp->findVar(vn) >= 0) {

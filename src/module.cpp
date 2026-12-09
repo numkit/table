@@ -41,6 +41,7 @@ constexpr BuiltinEntry kTableEntries[] = {
     sys::entry<"istable", &istable>(),
     sys::entry<"istimetable", &istimetable>(),
     sys::entry<"istabular", &istabular>(),
+    sys::entry<"iscategorical", &iscategorical>(),
     sys::entry<"height", &height>(),
     sys::entry<"width", &width>(),
     sys::entry<"table2array", &table2array>(),
