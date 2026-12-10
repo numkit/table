@@ -62,6 +62,7 @@ if(NOT TARGET keel::keel)
 endif()
 
 add_library(numkit_table STATIC
+    src/categorical_class.cpp
     src/table_ctor.cpp
     src/table_display.cpp
     src/table_index.cpp

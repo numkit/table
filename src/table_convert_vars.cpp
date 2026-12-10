@@ -108,10 +108,7 @@ Value istabular(const Value &x, keel::Allocator *mr)
     return Value::logicalScalar(ok, mr);
 }
 
-Value iscategorical(const Value &x, keel::Allocator *mr)
-{
-    return Value::logicalScalar(x.isObject() && x.objectClassNameRef() == "categorical", mr);
-}
+Value iscategorical(const Value &x, keel::Allocator *mr);
 
 Value height(const Value &t, keel::Allocator *mr)
 {
@@ -431,48 +428,6 @@ Value movevars(const Value &t, const Value &vars, const Value &location, const V
         out->cols.push_back(p->cols[j]);
     }
     return makeTableValue(keel::move(out), mr);
-}
-
-Value categorical(const Value &a, keel::ArrayRef<Value> opts, keel::Allocator *mr)
-{
-    if (opts.size() > 4u)
-        argcheck::checkNargin(1u + opts.size(), 1u, 5u, "categorical");
-    const keel::usize nr = a.dims().rows(), nc = a.dims().cols();
-    Value out = Value::stringArray(nr, nc, mr);
-    keel::ArenaTemp scratch = keel::get_scratch(mr);
-    if (opts.size() >= 2u) {
-        const Value &vset = opts[0];
-        auto cnames = TablePayload::extractNames(opts[1], "categorical", "catnames");
-        const keel::usize nset = keel::min(vset.numel(), cnames.size());
-        const bool isNum = (a.isNumeric() || a.isLogical());
-        const auto aView = isNum ? a.viewDouble(scratch) : keel::ArrayRef<keel::f64>{};
-        const auto vsetView = (isNum && a.numel() > 0u && nset > 0u) ? vset.viewDouble(scratch) : keel::ArrayRef<keel::f64>{};
-        auto vnames = isNum ? keel::Array<keel::String>{} : TablePayload::extractNames(vset, "categorical", "valueset");
-        for (keel::usize i = 0u; i < a.numel(); ++i) {
-            keel::String mapped;
-            if (isNum) {
-                const keel::f64 av = aView[i];
-                for (keel::usize k = 0u; k < nset; ++k) {
-                    if (vsetView[k] == av) { mapped = cnames[k].clone(); break; }
-                }
-            } else {
-                const keel::String as = a.isString() ? a.stringElem(i) : (a.isCell() ? a.cellAt(i).toString() : a.toString());
-                for (keel::usize k = 0u; k < keel::min(vnames.size(), cnames.size()); ++k) {
-                    if (vnames[k] == as) { mapped = cnames[k].clone(); break; }
-                }
-            }
-            out.stringElemSet(i, mapped);
-        }
-    } else {
-        const auto aView = a.isNumeric() ? a.viewDouble(scratch) : keel::ArrayRef<keel::f64>{};
-        for (keel::usize i = 0u; i < a.numel(); ++i) {
-            if (a.isString()) out.stringElemSet(i, a.stringElem(i));
-            else if (a.isCell()) out.stringElemSet(i, a.cellAt(i).toString());
-            else if (a.isLogical()) out.stringElemSet(i, a.logicalData()[i] ? "true" : "false");
-            else if (a.isNumeric()) out.stringElemSet(i, keel::format("%g", aView[i]));
-        }
-    }
-    return out;
 }
 
 } // namespace numkit::table

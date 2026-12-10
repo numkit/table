@@ -180,15 +180,20 @@ TEST(TableCppApiTest, JoinsStackUnstackAndCategorical)
     EXPECT_DOUBLE_EQ(tbl::height(unstacked).toScalar(), 2.0);
     EXPECT_DOUBLE_EQ(tbl::width(unstacked).toScalar(), 3.0);
 
-    Value catOpts[2] = {makeColVec({1.0, 2.0}), makeCellNames({"low", "high"})};
-    const Value cats = tbl::categorical(makeColVec({2.0, 1.0}), keel::ArrayRef<Value>(catOpts, 2u));
-    EXPECT_EQ(cats.stringElem(0u), "high");
-    EXPECT_EQ(cats.stringElem(1u), "low");
-    EXPECT_FALSE(tbl::iscategorical(cats).toBool());
-
-    auto catState = keel::make_arc<numkit::ObjectState>();
-    const Value catObj = Value::object("categorical", keel::move(catState), false);
-    EXPECT_TRUE(tbl::iscategorical(catObj).toBool());
+    Value catOpts[4] = {makeColVec({1.0, 2.0}), makeCellNames({"low", "high"}),
+                        Value::fromString("Ordinal"), Value::logicalScalar(true)};
+    const Value cats = tbl::categorical(makeColVec({2.0, 1.0, 99.0}), keel::ArrayRef<Value>(catOpts, 4u));
+    EXPECT_TRUE(tbl::iscategorical(cats).toBool());
+    EXPECT_TRUE(tbl::isordinal(cats).toBool());
+    EXPECT_EQ(tbl::categories(cats).numel(), 2u);
+    EXPECT_EQ(tbl::categories(cats).cellAt(0u).toString(), "low");
+    EXPECT_EQ(tbl::categories(cats).cellAt(1u).toString(), "high");
+    const Value cnt = tbl::countcats(cats);
+    EXPECT_DOUBLE_EQ(cnt.doubleData()[0u], 1.0);
+    EXPECT_DOUBLE_EQ(cnt.doubleData()[1u], 1.0);
+    const Value undef = tbl::isundefined(cats);
+    EXPECT_EQ(undef.logicalData()[0u], 0u);
+    EXPECT_EQ(undef.logicalData()[2u], 1u);
 }
 
 TEST(TableCppApiTest, LitePluginContextIndexingAndVarfunRowfun)

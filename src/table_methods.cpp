@@ -499,6 +499,7 @@ void registerTableClasses(PluginContext &ctx)
     populateTableClass(tt, true);
     ctx.registerClass(keel::move(tbl));
     ctx.registerClass(keel::move(tt));
+    registerCategoricalClass(ctx);
 }
 
 } // namespace detail

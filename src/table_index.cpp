@@ -34,8 +34,8 @@ static Value concatColumnVert(const Value &c1, const Value &c2, keel::Allocator 
     if (c1.isString() && c2.isString()) {
         Value col = Value::stringArray(totR, nc, mr);
         for (keel::usize cc = 0u; cc < nc; ++cc) {
-            for (keel::usize r = 0u; r < nr1; ++r) col.stringElemSet(r + cc * totR, c1.stringElem(r + cc * nr1));
-            for (keel::usize r = 0u; r < nr2; ++r) col.stringElemSet((nr1 + r) + cc * totR, c2.stringElem(r + cc * nr2));
+            for (keel::usize r = 0u; r < nr1; ++r) col.copyStringSlot(r + cc * totR, c1, r + cc * nr1);
+            for (keel::usize r = 0u; r < nr2; ++r) col.copyStringSlot((nr1 + r) + cc * totR, c2, r + cc * nr2);
         }
         return col;
     }

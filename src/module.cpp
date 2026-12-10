@@ -42,6 +42,9 @@ constexpr BuiltinEntry kTableEntries[] = {
     sys::entry<"istimetable", &istimetable>(),
     sys::entry<"istabular", &istabular>(),
     sys::entry<"iscategorical", &iscategorical>(),
+    sys::entry<"isordinal", &isordinal>(),
+    sys::entry<"isundefined", &isundefined>(),
+    sys::entry<"countcats", &countcats, 1u>(),
     sys::entry<"height", &height>(),
     sys::entry<"width", &width>(),
     sys::entry<"table2array", &table2array>(),
@@ -64,6 +67,7 @@ constexpr BuiltinEntry kTableEntries[] = {
 };
 
 constexpr BuiltinEntry kTableNsOnlyEntries[] = {
+    sys::entry<"categories", &categories>(),
     sys::entry<"head", &head, 1u>(),
     sys::entry<"tail", &tail, 1u>(),
     sys::entryMultiOpts<"sortrows", 1u, 2u, static_cast<SortrowsFn>(&sortrows)>(),

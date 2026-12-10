@@ -143,7 +143,7 @@ Value extractBraceArray(const TablePayload *p,
             const keel::usize sc = s.dims().cols();
             for (keel::usize j = 0u; j < sc; ++j)
                 for (keel::usize i = 0u; i < nr; ++i)
-                    out.stringElemSet(i + (colOff + j) * nr, s.stringElem(i + j * nr));
+                    out.copyStringSlot(i + (colOff + j) * nr, s, i + j * nr);
             colOff += sc;
         }
         return out;

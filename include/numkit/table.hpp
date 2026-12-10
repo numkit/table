@@ -170,14 +170,48 @@ NUMKIT_TABLE_API void install(PluginContext &ctx);
     keel::ArrayRef<Value> opts = {},
     keel::Allocator *mr = nullptr);
 
-/// @brief Convert an array into a categorical-like string array (`C = categorical(A[, valueset, catnames])`).
-/// @param a     Input numeric, logical, char, string, or cell array.
-/// @param opts  Optional `valueset`, `catnames`, and Name-Value options.
+/// @brief Construct a categorical array (`C = categorical(A[, valueset, catnames, Name, Value])`).
+/// @param a     Input numeric, logical, char, string, cell, or categorical array.
+/// @param opts  Optional `valueset`, `catnames`, and Name-Value options (`'Ordinal'`, `'Protected'`).
 /// @param mr    Memory resource for output allocation (`nullptr` for process default).
-/// @return      String array of category labels.
+/// @return      Constructed `categorical` object array.
 [[nodiscard]] NUMKIT_TABLE_API Value categorical(
     const Value &a,
     keel::ArrayRef<Value> opts = {},
+    keel::Allocator *mr = nullptr);
+
+/// @brief Test whether a `categorical` array is ordinal (`TF = isordinal(C)`).
+/// @param c   Input `categorical` array.
+/// @param mr  Memory resource for output allocation (`nullptr` for process default).
+/// @return    Logical scalar Value.
+[[nodiscard]] NUMKIT_TABLE_API Value isordinal(
+    const Value &c,
+    keel::Allocator *mr = nullptr);
+
+/// @brief Return category names defined in a `categorical` array (`cats = categories(C)`).
+/// @param c   Input `categorical` array.
+/// @param mr  Memory resource for output allocation (`nullptr` for process default).
+/// @return    Column cell array of category character vectors.
+[[nodiscard]] NUMKIT_TABLE_API Value categories(
+    const Value &c,
+    keel::Allocator *mr = nullptr);
+
+/// @brief Test which elements of a `categorical` array are undefined (`TF = isundefined(C)`).
+/// @param c   Input `categorical` array.
+/// @param mr  Memory resource for output allocation (`nullptr` for process default).
+/// @return    Logical array matching the shape of \p c.
+[[nodiscard]] NUMKIT_TABLE_API Value isundefined(
+    const Value &c,
+    keel::Allocator *mr = nullptr);
+
+/// @brief Count element occurrences per category along dimension \p dim (`N = countcats(C[, dim])`).
+/// @param c    Input `categorical` array.
+/// @param dim  Optional positive integer dimension index (defaults to first non-singleton dimension).
+/// @param mr   Memory resource for output allocation (`nullptr` for process default).
+/// @return     Double array of category counts.
+[[nodiscard]] NUMKIT_TABLE_API Value countcats(
+    const Value &c,
+    const Value &dim = Value(),
     keel::Allocator *mr = nullptr);
 
 // ── Variable Manipulation ─────────────────────────────────────────────────────

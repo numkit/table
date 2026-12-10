@@ -70,6 +70,7 @@ Value makeTimetableWithEnv(keel::ArrayRef<Value> args,
 
 void initTableProps(BuiltinClass &c);
 void initTableIndexingAndOps(BuiltinClass &c);
+void registerCategoricalClass(PluginContext &ctx);
 void registerTableClasses(PluginContext &ctx);
 
 } // namespace numkit::table::detail
