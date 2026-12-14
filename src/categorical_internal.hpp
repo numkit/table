@@ -53,6 +53,20 @@ struct CatElemPayload final : NativePayload
     {
         return "categorical";
     }
+
+    keel::usize deepBytes() const noexcept override
+    {
+        return sizeof(keel::u32);
+    }
+
+    keel::String formatDisplay(keel::Allocator *alloc = nullptr) const override
+    {
+        keel::Allocator *a = alloc ? alloc : keel::default_allocator();
+        if (schema && code > 0u && code <= schema->categories.size()) {
+            return schema->categories[code - 1u].clone(a);
+        }
+        return keel::String::from("<undefined>", a);
+    }
 };
 
 inline const CatElemPayload *catElem(const Value &v, keel::usize i) noexcept
