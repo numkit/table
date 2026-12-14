@@ -185,16 +185,80 @@ NUMKIT_TABLE_API void install(PluginContext &ctx);
 /// @param mr  Memory resource for output allocation (`nullptr` for process default).
 /// @return    Logical scalar Value.
 [[nodiscard]] NUMKIT_TABLE_API Value isordinal(
-    const Value &c,
+    const Value &c = Value(),
     keel::Allocator *mr = nullptr);
 
-/// @brief Return category names defined in a `categorical` array (`cats = categories(C)`).
+/// @brief Test whether a `categorical` array is protected (`isprotected(C)`).
+/// @param c   Input `categorical` array.
+/// @param mr  Memory resource for output allocation (`nullptr` for process default).
+/// @return    Logical scalar `true` if \p c is protected.
+[[nodiscard]] NUMKIT_TABLE_API Value isprotected(const Value &c, keel::Allocator *mr = nullptr);
+
+/// @brief Return category names defined in a `categorical` array (`cats = categories(C[, 'OutputType', type])`).
 /// @param c   Input `categorical` array.
 /// @param mr  Memory resource for output allocation (`nullptr` for process default).
 /// @return    Column cell array of category character vectors.
 [[nodiscard]] NUMKIT_TABLE_API Value categories(
     const Value &c,
     keel::Allocator *mr = nullptr);
+
+/// @overload
+/// @param c     Input `categorical` array.
+/// @param opts  Optional Name-Value pair (`'OutputType'`, `'cellstr'` or `'string'`).
+/// @param mr    Memory resource for output allocation (`nullptr` for process default).
+/// @return      Column cellstr or string array of category names.
+[[nodiscard]] NUMKIT_TABLE_API Value categories(const Value &c, keel::ArrayRef<Value> opts, keel::Allocator *mr = nullptr);
+
+/// @brief Test whether category names exist in a `categorical` array (`iscategory(C, catnames)`).
+/// @param c         Input `categorical` array.
+/// @param catnames  Category name or text/cell array of candidate names.
+/// @param mr        Memory resource for output allocation (`nullptr` for process default).
+/// @return          Logical scalar or array matching \p catnames.
+[[nodiscard]] NUMKIT_TABLE_API Value iscategory(const Value &c, const Value &catnames, keel::Allocator *mr = nullptr);
+
+/// @brief Append or insert new categories into a `categorical` array (`addcats(C, newcats, ...)`).
+/// @param c        Input `categorical` array.
+/// @param newcats  New category name or text/cell list of unique names.
+/// @param opts     Optional Name-Value options (`'Before'` or `'After'`).
+/// @param mr       Memory resource for output allocation (`nullptr` for process default).
+/// @return         Updated `categorical` array.
+[[nodiscard]] NUMKIT_TABLE_API Value addcats(const Value &c, const Value &newcats, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
+
+/// @brief Remove unused or specified categories from a `categorical` array (`removecats(C[, oldcats])`).
+/// @param c        Input `categorical` array.
+/// @param oldcats  Optional category names to remove (unset drops unused categories).
+/// @param mr       Memory resource for output allocation (`nullptr` for process default).
+/// @return         Updated `categorical` array.
+[[nodiscard]] NUMKIT_TABLE_API Value removecats(const Value &c, const Value &oldcats = Value(), keel::Allocator *mr = nullptr);
+
+/// @brief Rename all or a subset of categories (`renamecats(C, [old,] newnames)`).
+/// @param c   Input `categorical` array.
+/// @param a   Replacement names (2-arg) or old names to rename (3-arg).
+/// @param b   Replacement names when \p a specifies old names (3-arg).
+/// @param mr  Memory resource for output allocation (`nullptr` for process default).
+/// @return    Updated `categorical` array.
+[[nodiscard]] NUMKIT_TABLE_API Value renamecats(const Value &c, const Value &a, const Value &b = Value(), keel::Allocator *mr = nullptr);
+
+/// @brief Reorder categories of a `categorical` array (`reordercats(C[, neworder])`).
+/// @param c         Input `categorical` array.
+/// @param neworder  Optional permutation of existing category names (unset sorts lexicographically).
+/// @param mr        Memory resource for output allocation (`nullptr` for process default).
+/// @return          Updated `categorical` array.
+[[nodiscard]] NUMKIT_TABLE_API Value reordercats(const Value &c, const Value &neworder = Value(), keel::Allocator *mr = nullptr);
+
+/// @brief Merge multiple categories into one category (`mergecats(C, oldcats[, newcat])`).
+/// @param c        Input `categorical` array.
+/// @param oldcats  Category names to merge.
+/// @param newcat   Optional merged category name (defaults to `oldcats{1}`).
+/// @param mr       Memory resource for output allocation (`nullptr` for process default).
+/// @return         Updated `categorical` array.
+[[nodiscard]] NUMKIT_TABLE_API Value mergecats(const Value &c, const Value &oldcats, const Value &newcat = Value(), keel::Allocator *mr = nullptr);
+
+/// @brief Construct an empty `categorical` array of the specified dimensions (`categorical.empty(...)`).
+/// @param args  Zero-length dimension specifiers (default `0 x 0`).
+/// @param mr    Memory resource for output allocation (`nullptr` for process default).
+/// @return      Empty `categorical` array.
+[[nodiscard]] NUMKIT_TABLE_API Value categoricalEmpty(keel::ArrayRef<Value> args = {}, keel::Allocator *mr = nullptr);
 
 /// @brief Test which elements of a `categorical` array are undefined (`TF = isundefined(C)`).
 /// @param c   Input `categorical` array.

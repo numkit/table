@@ -1,7 +1,7 @@
 // src/categorical_class.cpp
 //
 // Native categorical object class, schema, and relational/category operations.
-#include "table_internal.hpp"
+#include "categorical_internal.hpp"
 
 #include <keel/algo.h>
 #include <keel/arena.h>
@@ -17,52 +17,6 @@ namespace numkit::table {
 
 namespace {
 
-struct CatSchema
-{
-    keel::Array<keel::String> categories;
-    bool isOrdinal = false;
-    bool isProtected = false;
-
-    explicit CatSchema(keel::Allocator *alloc) noexcept
-        : categories(alloc)
-    {}
-
-    keel::i32 findCategory(keel::StringRef name) const noexcept
-    {
-        for (keel::usize i = 0u; i < categories.size(); ++i) {
-            if (categories[i] == name)
-                return keel::as<keel::i32>(i);
-        }
-        return -1;
-    }
-};
-
-struct CatElemPayload final : NativePayload
-{
-    keel::Arc<CatSchema> schema;
-    keel::u32 code = 0u; // 0 = <undefined>, 1..M = 1-based category index
-
-    keel::Arc<NativePayload> clone(keel::Allocator *alloc = nullptr) const override
-    {
-        keel::Allocator *a = alloc ? alloc : keel::default_allocator();
-        auto c = keel::make_arc_in<CatElemPayload>(a);
-        c->schema = schema;
-        c->code = code;
-        return c;
-    }
-
-    keel::StringRef concreteClassName() const noexcept override
-    {
-        return "categorical";
-    }
-};
-
-const CatElemPayload *catElem(const Value &v, keel::usize i) noexcept
-{
-    const auto *st = v.objectStateAt(i);
-    return (st && st->native) ? static_cast<const CatElemPayload *>(st->native.get()) : nullptr;
-}
-
 keel::String formatCatNumber(keel::f64 d, keel::Allocator *alloc)
 {
     if (keel::is_nan(d))
@@ -71,20 +25,29 @@ keel::String formatCatNumber(keel::f64 d, keel::Allocator *alloc)
     return keel::String::from(keel::format_f64_general_to(d, 6, buf), alloc);
 }
 
+} // namespace
+
+namespace detail {
+
 Value makeCategoricalArray(const Dims &d,
                            keel::Arc<CatSchema> schema,
                            const keel::Array<keel::u32> &codes,
                            keel::Allocator *mr)
 {
-    keel::Allocator *alloc = detail::effAlloc(mr);
+    keel::Allocator *alloc = effAlloc(mr);
     const keel::usize n = d.numel();
+    auto meta = keel::make_arc_in<CatElemPayload>(alloc);
+    meta->schema = schema;
+    meta->code = 0u;
     if (n == 1u) {
         auto st = keel::make_arc_in<ObjectState>(alloc, alloc);
         auto p = keel::make_arc_in<CatElemPayload>(alloc);
         p->schema = keel::move(schema);
         p->code = codes[0u];
         st->native = keel::move(p);
-        return Value::object("categorical", keel::move(st), false, mr);
+        Value obj = Value::object("categorical", keel::move(st), false, mr);
+        obj.setObjectMeta(keel::move(meta));
+        return obj;
     }
     keel::Array<keel::Arc<ObjectState>> states(alloc);
     states.reserve(n);
@@ -96,15 +59,22 @@ Value makeCategoricalArray(const Dims &d,
         st->native = keel::move(p);
         states.push_back(keel::move(st));
     }
-    return Value::objectArray("categorical", d, keel::move(states), false, mr);
+    Value arr = Value::objectArray("categorical", d, keel::move(states), false, mr);
+    arr.setObjectMeta(keel::move(meta));
+    return arr;
 }
 
 const CatSchema *firstCatSchema(const Value &c) noexcept
 {
-    if (!c.isObject() || c.objectClassNameRef() != "categorical" || c.objectCount() == 0u)
+    if (!c.isObject() || c.objectClassNameRef() != "categorical")
         return nullptr;
-    const auto *el = catElem(c, 0u);
-    return el ? el->schema.get() : nullptr;
+    if (c.objectCount() > 0u) {
+        const auto *el = catElem(c, 0u);
+        if (el && el->schema)
+            return el->schema.get();
+    }
+    const auto *meta = c.objectMetaConst();
+    return meta ? static_cast<const CatElemPayload *>(meta)->schema.get() : nullptr;
 }
 
 const CatSchema *requireCategorical(const Value &c, const char *fn)
@@ -115,6 +85,37 @@ const CatSchema *requireCategorical(const Value &c, const char *fn)
     }
     return firstCatSchema(c);
 }
+
+Value categoricalToDouble(const Value &c, keel::Allocator *mr)
+{
+    const CatSchema *s = requireCategorical(c, "double");
+    const keel::usize n = c.numel();
+    const keel::usize m = s ? s->categories.size() : 0u;
+    if (n == 1u && c.dims().ndim() == 2 && c.dims().rows() == 1u && c.dims().cols() == 1u) {
+        const auto *el = catElem(c, 0u);
+        const keel::f64 v = (el && el->code > 0u && el->code <= m)
+            ? keel::as<keel::f64>(el->code) : keel::kNaN;
+        return Value::scalar(v, mr);
+    }
+    Value out = Value::forDimsUninit(c.dims(), ValueType::DOUBLE, mr);
+    keel::f64 *dst = out.doubleDataMut();
+    for (keel::usize i = 0u; i < n; ++i) {
+        const auto *el = catElem(c, i);
+        dst[i] = (el && el->code > 0u && el->code <= m) ? keel::as<keel::f64>(el->code) : keel::kNaN;
+    }
+    return out;
+}
+
+} // namespace detail
+
+namespace {
+
+using detail::CatSchema;
+using detail::CatElemPayload;
+using detail::catElem;
+using detail::makeCategoricalArray;
+using detail::firstCatSchema;
+using detail::requireCategorical;
 
 struct CatRawElem
 {
@@ -230,7 +231,6 @@ Dims effectiveCatCompareDims(const Value &v) noexcept
 Value evalCategoricalCompare(keel::i32 cmpMode, const Value &lhs, const Value &rhs, keel::Allocator *mr)
 {
     const bool lhsCat = lhs.isObject() && lhs.objectClassNameRef() == "categorical";
-    const bool rhsCat = rhs.isObject() && rhs.objectClassNameRef() == "categorical";
     const Value &catRef = lhsCat ? lhs : rhs;
     const CatSchema *baseSchema = firstCatSchema(catRef);
     const bool ordinalReq = (cmpMode >= 2);
@@ -365,20 +365,10 @@ Value iscategorical(const Value &x, keel::Allocator *mr)
 
 Value isordinal(const Value &c, keel::Allocator *mr)
 {
-    const CatSchema *s = requireCategorical(c, "isordinal");
+    if (c.isUnset() || !c.isObject() || c.objectClassNameRef() != "categorical")
+        return Value::logicalScalar(false, mr);
+    const CatSchema *s = firstCatSchema(c);
     return Value::logicalScalar(s && s->isOrdinal, mr);
-}
-
-Value categories(const Value &c, keel::Allocator *mr)
-{
-    const CatSchema *s = requireCategorical(c, "categories");
-    if (!s || s->categories.empty())
-        return Value::cell(0u, 1u, mr);
-    const keel::usize m = s->categories.size();
-    Value out = Value::cell(m, 1u, mr);
-    for (keel::usize i = 0u; i < m; ++i)
-        out.cellAt(i) = Value::fromString(s->categories[i], mr);
-    return out;
 }
 
 Value isundefined(const Value &c, keel::Allocator *mr)
@@ -563,64 +553,78 @@ void registerCategoricalClass(PluginContext &ctx)
         return categorical(args[0], args.slice(1u), mr);
     };
 
-    cls.methods.put(keel::String::from("isordinal", clsAlloc),
-        [](Value &self, keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value> out, CallContext &c) {
-            out[0] = isordinal(self, ctxAlloc(c.engine));
-        });
-    cls.methods.put(keel::String::from("isundefined", clsAlloc),
-        [](Value &self, keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value> out, CallContext &c) {
-            out[0] = isundefined(self, ctxAlloc(c.engine));
-        });
-    cls.methods.put(keel::String::from("categories", clsAlloc),
-        [](Value &self, keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value> out, CallContext &c) {
-            out[0] = categories(self, ctxAlloc(c.engine));
-        });
-    cls.methods.put(keel::String::from("countcats", clsAlloc),
-        [](Value &self, keel::ArrayRef<Value> args, keel::usize, keel::MutArrayRef<Value> out, CallContext &c) {
-            out[0] = countcats(self, args.empty() ? Value() : args[0], ctxAlloc(c.engine));
-        });
-    cls.methods.put(keel::String::from("string", clsAlloc),
-        [](Value &self, keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value> out, CallContext &c) {
-            keel::Allocator *mr = ctxAlloc(c.engine);
-            if (self.isScalar()) {
-                const auto *el = catElem(self, 0u);
-                if (!el || !el->schema || el->code == 0u || el->code > el->schema->categories.size())
-                    out[0] = Value::stringMissing(mr);
-                else
-                    out[0] = Value::stringScalar(el->schema->categories[el->code - 1u], mr);
-                return;
-            }
-            Value r = allocStringForDims(self.dims(), mr);
-            for (keel::usize i = 0u; i < self.numel(); ++i) {
-                const auto *el = catElem(self, i);
-                if (!el || !el->schema || el->code == 0u || el->code > el->schema->categories.size())
-                    r.stringSetMissing(i);
-                else
-                    r.stringElemSet(i, el->schema->categories[el->code - 1u]);
-            }
-            out[0] = keel::move(r);
-        });
-    cls.methods.put(keel::String::from("char", clsAlloc),
-        [](Value &self, keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value> out, CallContext &c) {
-            const auto *el = catElem(self, 0u);
-            const keel::StringRef s = (el && el->schema && el->code > 0u && el->code <= el->schema->categories.size())
-                ? el->schema->categories[el->code - 1u].as_ref()
-                : keel::StringRef("<undefined>");
-            out[0] = Value::fromString(s, ctxAlloc(c.engine));
-        });
+    auto add0 = [&](const char *mname, Value (*fn)(const Value &, keel::Allocator *)) {
+        cls.methods.put(keel::String::from(mname, clsAlloc),
+            [mname, fn](Value &self, keel::ArrayRef<Value>, keel::usize nargout, keel::MutArrayRef<Value> out, CallContext &c) {
+                argcheck::checkNargout(nargout, 1u, mname);
+                out[0] = fn(self, ctxAlloc(c.engine));
+            });
+    };
+    add0("isordinal",   &isordinal);
+    add0("isprotected", &isprotected);
+    add0("isundefined", &isundefined);
+    add0("double",      &categoricalToDouble);
 
-    auto addCmpOp = [&](const char *opName, keel::i32 mode) {
-        cls.ops.put(keel::String::from(opName, clsAlloc),
+    auto add1Opt = [&](const char *mname, Value (*fn)(const Value &, const Value &, keel::Allocator *)) {
+        cls.methods.put(keel::String::from(mname, clsAlloc),
+            [mname, fn](Value &self, keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> out, CallContext &c) {
+                argcheck::checkNargin(1u + args.size(), 1u, 2u, mname);
+                argcheck::checkNargout(nargout, 1u, mname);
+                out[0] = fn(self, args.empty() ? Value() : args[0], ctxAlloc(c.engine));
+            });
+    };
+    add1Opt("removecats",  &removecats);
+    add1Opt("reordercats", &reordercats);
+    add1Opt("countcats",   &countcats);
+
+    auto putM = [&](const char *mname, auto &&fn) {
+        cls.methods.put(keel::String::from(mname, clsAlloc), fn);
+    };
+    putM("categories", [](Value &s, keel::ArrayRef<Value> a, keel::usize no, keel::MutArrayRef<Value> o, CallContext &c) {
+        argcheck::checkNargout(no, 1u, "categories"); o[0] = categories(s, a, ctxAlloc(c.engine)); });
+    putM("iscategory", [](Value &s, keel::ArrayRef<Value> a, keel::usize no, keel::MutArrayRef<Value> o, CallContext &c) {
+        argcheck::checkNargin(1u + a.size(), 2u, 2u, "iscategory"); argcheck::checkNargout(no, 1u, "iscategory");
+        o[0] = iscategory(s, a[0], ctxAlloc(c.engine)); });
+    putM("addcats", [](Value &s, keel::ArrayRef<Value> a, keel::usize no, keel::MutArrayRef<Value> o, CallContext &c) {
+        argcheck::checkNargin(1u + a.size(), 2u, "addcats"); argcheck::checkNargout(no, 1u, "addcats");
+        o[0] = addcats(s, a[0], a.slice(1u), ctxAlloc(c.engine)); });
+    putM("renamecats", [](Value &s, keel::ArrayRef<Value> a, keel::usize no, keel::MutArrayRef<Value> o, CallContext &c) {
+        argcheck::checkNargin(1u + a.size(), 2u, 3u, "renamecats"); argcheck::checkNargout(no, 1u, "renamecats");
+        o[0] = renamecats(s, a[0], a.size() >= 2u ? a[1] : Value(), ctxAlloc(c.engine)); });
+    putM("mergecats", [](Value &s, keel::ArrayRef<Value> a, keel::usize no, keel::MutArrayRef<Value> o, CallContext &c) {
+        argcheck::checkNargin(1u + a.size(), 2u, 3u, "mergecats"); argcheck::checkNargout(no, 1u, "mergecats");
+        o[0] = mergecats(s, a[0], a.size() >= 2u ? a[1] : Value(), ctxAlloc(c.engine)); });
+    attachCategoricalCleaningMethods(cls);
+    putM("string", [](Value &self, keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value> out, CallContext &c) {
+        keel::Allocator *mr = ctxAlloc(c.engine);
+        if (self.isScalar()) {
+            const auto *el = catElem(self, 0u);
+            out[0] = (!el || !el->schema || el->code == 0u || el->code > el->schema->categories.size())
+                         ? Value::stringMissing(mr) : Value::stringScalar(el->schema->categories[el->code - 1u], mr);
+            return;
+        }
+        Value r = allocStringForDims(self.dims(), mr);
+        for (keel::usize i = 0u; i < self.numel(); ++i) {
+            const auto *el = catElem(self, i);
+            if (!el || !el->schema || el->code == 0u || el->code > el->schema->categories.size()) r.stringSetMissing(i);
+            else r.stringElemSet(i, el->schema->categories[el->code - 1u]);
+        }
+        out[0] = keel::move(r);
+    });
+    putM("char", [](Value &self, keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value> out, CallContext &c) {
+        const auto *el = catElem(self, 0u);
+        const keel::StringRef s = (el && el->schema && el->code > 0u && el->code <= el->schema->categories.size())
+            ? el->schema->categories[el->code - 1u].as_ref() : keel::StringRef("<undefined>");
+        out[0] = Value::fromString(s, ctxAlloc(c.engine));
+    });
+    for (keel::usize m = 0u; m < 6u; ++m) {
+        static constexpr const char *kCmpOps[6] = {"eq", "ne", "lt", "le", "gt", "ge"};
+        const keel::i32 mode = keel::as<keel::i32>(m);
+        cls.ops.put(keel::String::from(kCmpOps[m], clsAlloc),
             [mode](Value &, keel::ArrayRef<Value> args, keel::usize, keel::MutArrayRef<Value> out, CallContext &c) {
                 out[0] = evalCategoricalCompare(mode, args[0], args[1], ctxAlloc(c.engine));
             });
-    };
-    addCmpOp("eq", 0);
-    addCmpOp("ne", 1);
-    addCmpOp("lt", 2);
-    addCmpOp("le", 3);
-    addCmpOp("gt", 4);
-    addCmpOp("ge", 5);
+    }
 
     cls.dispText = &formatCategoricalDisplay;
     ctx.registerClass(keel::move(cls));

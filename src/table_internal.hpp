@@ -68,8 +68,17 @@ Value makeTimetableWithEnv(keel::ArrayRef<Value> args,
                            Environment *env,
                            keel::Allocator *mr);
 
+void outerjoinCtx(const Value &left,
+                  const Value &right,
+                  keel::ArrayRef<Value> opts,
+                  PluginContext *ctx,
+                  Environment *env,
+                  keel::MutArrayRef<Value> outs,
+                  keel::Allocator *mr);
+
 void initTableProps(BuiltinClass &c);
 void initTableIndexingAndOps(BuiltinClass &c);
+void attachTableGroupMethods(BuiltinClass &c);
 void registerCategoricalClass(PluginContext &ctx);
 void registerTableClasses(PluginContext &ctx);
 

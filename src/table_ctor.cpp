@@ -183,8 +183,12 @@ Value extractBraceArray(const TablePayload *p,
 Value makeMissingColumnLike(const Value &col, keel::usize nrows, keel::Allocator *mr)
 {
     const keel::usize nc = keel::max<keel::usize>(1u, col.dims().cols());
-    if (col.isString())
-        return Value::stringArray(nrows, nc, mr);
+    if (col.isString()) {
+        Value out = Value::stringArray(nrows, nc, mr);
+        for (keel::usize i = 0u; i < nrows * nc; ++i)
+            out.stringSetMissing(i);
+        return out;
+    }
     if (col.isCell()) {
         Value c = Value::cell(nrows, nc, mr);
         for (keel::usize i = 0u; i < nrows * nc; ++i)
@@ -275,7 +279,10 @@ static Value makeTableSized(keel::ArrayRef<Value> args, keel::Allocator *mr, kee
         } else if (vt.equals_ignore_ascii_case("logical")) {
             p->cols.push_back(Value::matrix(nr, 1u, ValueType::LOGICAL, mr));
         } else if (vt.equals_ignore_ascii_case("string")) {
-            p->cols.push_back(Value::stringArray(nr, 1u, mr));
+            Value col = Value::stringArray(nr, 1u, mr);
+            for (keel::usize r = 0u; r < nr; ++r)
+                col.stringSetMissing(r);
+            p->cols.push_back(keel::move(col));
         } else if (vt.is_one_of_ignore_ascii_case({"cell", "cellstr"})) {
             Value col = Value::cell(nr, 1u, mr);
             const bool isCellStr = vt.equals_ignore_ascii_case("cellstr");

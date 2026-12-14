@@ -19,7 +19,13 @@ using StackFn = void (*)(const Value &, const Value &, keel::ArrayRef<Value>, ke
 using UnstackFn = void (*)(const Value &, const Value &, const Value &, keel::ArrayRef<Value>, keel::MutArrayRef<Value>, keel::Allocator *);
 using InnerjoinFn = void (*)(const Value &, const Value &, keel::ArrayRef<Value>, keel::MutArrayRef<Value>, keel::Allocator *);
 using JoinFn = void (*)(const Value &, const Value &, keel::ArrayRef<Value>, keel::MutArrayRef<Value>, keel::Allocator *);
-using OuterjoinFn = void (*)(const Value &, const Value &, keel::ArrayRef<Value>, keel::MutArrayRef<Value>, keel::Allocator *);
+void outerjoinCtxEntry(const Value &left, const Value &right, keel::ArrayRef<Value> opts,
+                         PluginContext *pctx, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
+{
+    detail::outerjoinCtx(left, right, opts, pctx, nullptr, outs, mr);
+}
+
+using OuterjoinFn = void (*)(const Value &, const Value &, keel::ArrayRef<Value>, PluginContext *, keel::MutArrayRef<Value>, keel::Allocator *);
 using RetimeFn = Value (*)(const Value &, const Value &, const Value &, keel::ArrayRef<Value>, keel::Allocator *);
 using Array2TableFn = Value (*)(const Value &, keel::ArrayRef<Value>, keel::Allocator *);
 using Cell2TableFn = Value (*)(const Value &, keel::ArrayRef<Value>, keel::Allocator *);
@@ -27,6 +33,8 @@ using Struct2TableFn = Value (*)(const Value &, keel::ArrayRef<Value>, keel::All
 using Table2StructFn = Value (*)(const Value &, keel::ArrayRef<Value>, keel::Allocator *);
 using AddvarsFn = Value (*)(const Value &, const Value &, keel::ArrayRef<Value>, keel::Allocator *);
 using CategoricalFn = Value (*)(const Value &, keel::ArrayRef<Value>, keel::Allocator *);
+using CategoriesFn = Value (*)(const Value &, keel::ArrayRef<Value>, keel::Allocator *);
+using AddcatsFn = Value (*)(const Value &, const Value &, keel::ArrayRef<Value>, keel::Allocator *);
 using SplitvarsFn = Value (*)(const Value &, keel::ArrayRef<Value>, keel::Allocator *);
 using MergevarsFn = Value (*)(const Value &, const Value &, keel::ArrayRef<Value>, keel::Allocator *);
 using SyncFn = Value (*)(const Value &, keel::ArrayRef<Value>, keel::Allocator *);
@@ -35,15 +43,22 @@ using RowfunFn = Value (*)(const Value &, const Value &, keel::ArrayRef<Value>, 
 
 constexpr BuiltinEntry kTableEntries[] = {
     sys::entryMultiOpts<"innerjoin", 2u, 3u, static_cast<InnerjoinFn>(&innerjoin)>(),
-    sys::entryMultiOpts<"outerjoin", 2u, 3u, static_cast<OuterjoinFn>(&outerjoin)>(),
+    sys::entryMultiOptsCtx<"outerjoin", 2u, 3u, &outerjoinCtxEntry>(),
     sys::entryOpts<"retime", 2u, 3u, static_cast<RetimeFn>(&retime)>(),
     sys::entryOpts<"synchronize", 2u, 1u, static_cast<SyncFn>(&synchronize)>(),
     sys::entry<"istable", &istable>(),
     sys::entry<"istimetable", &istimetable>(),
     sys::entry<"istabular", &istabular>(),
     sys::entry<"iscategorical", &iscategorical>(),
-    sys::entry<"isordinal", &isordinal>(),
+    sys::entryN<"isordinal", 0u, 1u, &isordinal>(),
+    sys::entry<"isprotected", &isprotected>(),
     sys::entry<"isundefined", &isundefined>(),
+    sys::entry<"iscategory", &iscategory>(),
+    sys::entryOpts<"addcats", 2u, static_cast<AddcatsFn>(&addcats)>(),
+    sys::entryN<"removecats", 1u, 2u, &removecats>(),
+    sys::entryN<"renamecats", 2u, 3u, &renamecats>(),
+    sys::entryN<"reordercats", 1u, 2u, &reordercats>(),
+    sys::entryN<"mergecats", 2u, 3u, &mergecats>(),
     sys::entry<"countcats", &countcats, 1u>(),
     sys::entry<"height", &height>(),
     sys::entry<"width", &width>(),
@@ -67,12 +82,16 @@ constexpr BuiltinEntry kTableEntries[] = {
 };
 
 constexpr BuiltinEntry kTableNsOnlyEntries[] = {
-    sys::entry<"categories", &categories>(),
+    sys::entryOpts<"categories", 1u, static_cast<CategoriesFn>(&categories)>(),
     sys::entry<"head", &head, 1u>(),
     sys::entry<"tail", &tail, 1u>(),
     sys::entryMultiOpts<"sortrows", 1u, 2u, static_cast<SortrowsFn>(&sortrows)>(),
     sys::entryMultiOpts<"topkrows", 2u, 2u, static_cast<TopkrowsFn>(&topkrows)>(),
     sys::entryMultiOpts<"join", 2u, 2u, static_cast<JoinFn>(&join)>(),
+};
+
+constexpr BuiltinEntry kCategoricalStaticEntries[] = {
+    sys::entryOpts<"empty", 0u, &categoricalEmpty>(),
 };
 
 constexpr HelpItem kTableHelp[] = {
@@ -93,6 +112,7 @@ void install(PluginContext &ctx)
 {
     ctx.registerFunctions("table", keel::ArrayRef<BuiltinEntry>(kTableEntries));
     ctx.registerFunctions("table", keel::ArrayRef<BuiltinEntry>(kTableNsOnlyEntries));
+    ctx.registerFunctions("categorical", keel::ArrayRef<BuiltinEntry>(kCategoricalStaticEntries));
     ctx.registerFunctions("", keel::ArrayRef<BuiltinEntry>(kTableEntries));
     detail::registerTableClasses(ctx);
     ctx.registerHelpTopic("table", "Tables, timetables, joins, and categorical arrays.",

@@ -63,10 +63,12 @@ endif()
 
 add_library(numkit_table STATIC
     src/categorical_class.cpp
+    src/categorical_ops.cpp
     src/table_ctor.cpp
     src/table_display.cpp
     src/table_index.cpp
     src/table_methods.cpp
+    src/table_group_ops.cpp
     src/table_convert_vars.cpp
     src/table_reshape.cpp
     src/table_join_sync.cpp

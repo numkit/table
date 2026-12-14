@@ -110,6 +110,15 @@ Value splitvars(const Value &t, keel::ArrayRef<Value> opts, keel::Allocator *mr)
     for (keel::usize ci : targetCols)
         if (ci < p->width()) isTarget[ci] = 1u;
 
+    keel::usize expectedSplitCols = 0u;
+    for (keel::usize j = 0u; j < p->width(); ++j) {
+        const keel::usize nc = p->cols[j].dims().cols();
+        if (isTarget[j] && nc > 1u) expectedSplitCols += nc;
+    }
+    if (!explicitNames.empty() && explicitNames.size() != expectedSplitCols)
+        throw Error("splitvars: NewVariableNames length must match number of split variables",
+                    0, 0, "splitvars", "", "numkit:splitvars:invalidNewVariableNames");
+
     auto out = p->cloneTable(alloc);
     out->varNames.clear();
     out->cols.clear();

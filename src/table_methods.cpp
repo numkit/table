@@ -187,121 +187,6 @@ void methodRmmissing(Value &self, keel::ArrayRef<Value> args, keel::usize nargou
     if (nargout >= 2u && out.size() >= 2u) out[1] = keel::move(tfRemoved);
 }
 
-void methodGroupsummary(Value &self, keel::ArrayRef<Value> args, keel::usize,
-                        keel::MutArrayRef<Value> out, CallContext &ctx)
-{
-    const TablePayload *p = detail::tableCst(self);
-    keel::Allocator *mr = detail::ctxAlloc(ctx.engine);
-    keel::Allocator *alloc = detail::effAlloc(mr);
-    if (args.empty())
-        throw Error("groupsummary: requires at least groupvars argument",
-                    0, 0, "groupsummary", "", "numkit:groupsummary:minrhs");
-    auto groupCols = detail::resolveTableSubscript(args[0], p->width(), p->varNames, true, "groupsummary");
-    keel::Array<keel::String> methods(alloc);
-    if (args.size() >= 2u) {
-        if (detail::isSingleText(args[1]))
-            methods.push_back(keel::String::from(args[1].toString().as_ref(), alloc));
-        else if (args[1].isCell() || args[1].isString())
-            methods = TablePayload::extractNames(args[1], "groupsummary", "method", alloc);
-    }
-    if (methods.empty()) methods.push_back(keel::String::from("mean", alloc));
-
-    keel::Array<keel::usize> dataCols(alloc);
-    if (args.size() >= 3u) {
-        dataCols = detail::resolveTableSubscript(args[2], p->width(), p->varNames, true, "groupsummary");
-    } else {
-        keel::Array<keel::u8> isGrp(alloc);
-        isGrp.assign(p->width(), 0u);
-        for (keel::usize gi : groupCols) if (gi < p->width()) isGrp[gi] = 1u;
-        for (keel::usize j = 0u; j < p->width(); ++j)
-            if (!isGrp[j] && p->cols[j].isNumeric()) dataCols.push_back(j);
-    }
-
-    keel::Array<keel::usize> ord(alloc);
-    ord.resize(p->nrows);
-    keel::iota(ord.begin(), ord.end(), keel::usize{0});
-    keel::stable_sort(ord.begin(), ord.end(), [&](keel::usize a, keel::usize b) {
-        for (keel::usize gc : groupCols) {
-            const keel::i32 cmp = detail::compareColumnRows(p->cols[gc], a, b);
-            if (cmp != 0) return cmp < 0;
-        }
-        return false;
-    });
-
-    keel::Array<keel::usize> repRows(alloc);
-    keel::Array<keel::Array<keel::usize>> groupMembers(alloc);
-    for (keel::usize idx : ord) {
-        bool same = !repRows.empty();
-        if (same) {
-            for (keel::usize gc : groupCols) {
-                if (detail::compareColumnRows(p->cols[gc], repRows.back(), idx) != 0) { same = false; break; }
-            }
-        }
-        if (same) {
-            groupMembers.back().push_back(idx);
-        } else {
-            repRows.push_back(idx);
-            keel::Array<keel::usize> g(alloc);
-            g.push_back(idx);
-            groupMembers.push_back(keel::move(g));
-        }
-    }
-
-    const keel::usize ng = repRows.size();
-    auto res = keel::make_arc_in<TablePayload>(alloc, alloc);
-    res->nrows = ng;
-    for (keel::usize gc : groupCols) {
-        res->varNames.push_back(p->varNames[gc].clone(alloc));
-        res->cols.push_back(detail::sliceColumnRows(p->cols[gc], repRows.as_ref(), mr));
-    }
-    Value gcCol = Value::matrix(ng, 1u, ValueType::DOUBLE, mr);
-    for (keel::usize g = 0u; g < ng; ++g) gcCol.doubleDataMut()[g] = keel::as<keel::f64>(groupMembers[g].size());
-    res->varNames.push_back(keel::String::from("GroupCount", alloc));
-    res->cols.push_back(keel::move(gcCol));
-
-    for (const keel::String &m : methods) {
-        for (keel::usize dc : dataCols) {
-            const Value &col = p->cols[dc];
-            keel::ArenaTemp scratch = keel::get_scratch(mr);
-            const auto cv = col.isNumeric() ? col.viewDouble(scratch) : keel::ArrayRef<keel::f64>{};
-            Value statCol = Value::matrix(ng, 1u, ValueType::DOUBLE, mr);
-            keel::f64 *dst = statCol.doubleDataMut();
-            for (keel::usize g = 0u; g < ng; ++g) {
-                const auto &rows = groupMembers[g];
-                keel::Array<keel::f64> vals(alloc);
-                for (keel::usize r : rows)
-                    if (col.isNumeric() && r < cv.size() && !keel::is_nan(cv[r])) vals.push_back(cv[r]);
-                keel::f64 val = keel::kNaN;
-                if (m.equals_ignore_ascii_case("sum")) { val = 0.0; for (keel::f64 v : vals) val += v; }
-                else if (m.equals_ignore_ascii_case("nnz")) { val = 0.0; for (keel::f64 v : vals) if (v != 0.0) val += 1.0; }
-                else if (m.equals_ignore_ascii_case("nummissing")) val = keel::as<keel::f64>(rows.size() - vals.size());
-                else if (!vals.empty()) {
-                    if (m.equals_ignore_ascii_case("mean")) {
-                        keel::f64 s = 0.0; for (keel::f64 v : vals) s += v;
-                        val = s / keel::as<keel::f64>(vals.size());
-                    } else if (m.equals_ignore_ascii_case("min")) val = *keel::min_element(vals.begin(), vals.end());
-                    else if (m.equals_ignore_ascii_case("max")) val = *keel::max_element(vals.begin(), vals.end());
-                    else if (m.equals_ignore_ascii_case("median")) {
-                        keel::sort(vals.begin(), vals.end());
-                        const keel::usize n = vals.size();
-                        val = (n % 2u == 1u) ? vals[n / 2u] : 0.5 * (vals[n / 2u - 1u] + vals[n / 2u]);
-                    } else if (m.is_one_of_ignore_ascii_case({"std", "var"})) {
-                        keel::f64 s = 0.0; for (keel::f64 v : vals) s += v;
-                        const keel::f64 mu = s / keel::as<keel::f64>(vals.size());
-                        keel::f64 ss = 0.0; for (keel::f64 v : vals) ss += (v - mu) * (v - mu);
-                        const keel::f64 vst = (vals.size() > 1u) ? ss / keel::as<keel::f64>(vals.size() - 1u) : 0.0;
-                        val = m.equals_ignore_ascii_case("std") ? keel::sqrt(vst) : vst;
-                    }
-                }
-                dst[g] = val;
-            }
-            res->varNames.push_back(keel::format_alloc(alloc, "{}_{}", m, p->varNames[dc]));
-            res->cols.push_back(keel::move(statCol));
-        }
-    }
-    out[0] = makeTableValue(keel::move(res), mr);
-}
-
 void methodIsmissing(Value &self, keel::ArrayRef<Value>, keel::usize,
                      keel::MutArrayRef<Value> outs, CallContext &ctx)
 {
@@ -333,7 +218,15 @@ Value head(const Value &t, const Value &kVal, keel::Allocator *mr)
 {
     const TablePayload *p = requireMethodTable(t, "head");
     keel::Allocator *alloc = detail::effAlloc(mr);
-    const keel::usize k = kVal.isEmpty() ? 8u : keel::as<keel::usize>(keel::max(0.0, kVal.toScalar()));
+    keel::usize k = 8u;
+    if (!kVal.isEmpty() && !kVal.isUnset()) {
+        if (!kVal.isScalar() || !kVal.isNumeric() || kVal.isComplex())
+            throw Error("head: k must be a real non-negative integer scalar", 0, 0, "head", "", "numkit:head:badK");
+        const keel::f64 kd = kVal.toScalar();
+        if (!keel::is_finite(kd) || kd < 0.0 || kd != keel::floor(kd))
+            throw Error("head: k must be a non-negative integer", 0, 0, "head", "", "numkit:head:badK");
+        k = keel::as<keel::usize>(kd);
+    }
     const keel::usize take = keel::min(k, p->nrows);
     keel::Array<keel::usize> rIdx(alloc);
     rIdx.resize(take);
@@ -345,7 +238,15 @@ Value tail(const Value &t, const Value &kVal, keel::Allocator *mr)
 {
     const TablePayload *p = requireMethodTable(t, "tail");
     keel::Allocator *alloc = detail::effAlloc(mr);
-    const keel::usize k = kVal.isEmpty() ? 8u : keel::as<keel::usize>(keel::max(0.0, kVal.toScalar()));
+    keel::usize k = 8u;
+    if (!kVal.isEmpty() && !kVal.isUnset()) {
+        if (!kVal.isScalar() || !kVal.isNumeric() || kVal.isComplex())
+            throw Error("tail: k must be a real non-negative integer scalar", 0, 0, "tail", "", "numkit:tail:badK");
+        const keel::f64 kd = kVal.toScalar();
+        if (!keel::is_finite(kd) || kd < 0.0 || kd != keel::floor(kd))
+            throw Error("tail: k must be a non-negative integer", 0, 0, "tail", "", "numkit:tail:badK");
+        k = keel::as<keel::usize>(kd);
+    }
     const keel::usize take = keel::min(k, p->nrows);
     keel::Array<keel::usize> rIdx(alloc);
     rIdx.resize(take);
@@ -427,7 +328,7 @@ static void populateTableClass(BuiltinClass &cls, bool isTimetable)
     });
     cls.methods.put(keel::String::from("summary"), &methodSummary);
     cls.methods.put(keel::String::from("rmmissing"), &methodRmmissing);
-    cls.methods.put(keel::String::from("groupsummary"), &methodGroupsummary);
+    detail::attachTableGroupMethods(cls);
     cls.methods.put(keel::String::from("ismissing"), &methodIsmissing);
     cls.methods.put(keel::String::from("innerjoin"), [](Value &self, keel::ArrayRef<Value> args, keel::usize nargout,
                                                          keel::MutArrayRef<Value> out, CallContext &cctx) {
@@ -445,7 +346,8 @@ static void populateTableClass(BuiltinClass &cls, bool isTimetable)
                                                          keel::MutArrayRef<Value> out, CallContext &cctx) {
         if (args.empty()) throw Error("outerjoin: requires right table", 0, 0, "outerjoin", "", "numkit:outerjoin:minrhs");
         const keel::usize want = keel::min(keel::max<keel::usize>(1u, nargout), out.size());
-        outerjoin(self, args[0], args.slice(1u), keel::MutArrayRef<Value>(out.data(), want), ctxAlloc(cctx.engine));
+        detail::outerjoinCtx(self, args[0], args.slice(1u), cctx.engine, cctx.env,
+                             keel::MutArrayRef<Value>(out.data(), want), ctxAlloc(cctx.engine));
     });
     cls.methods.put(keel::String::from("stack"), [](Value &self, keel::ArrayRef<Value> args, keel::usize nargout,
                                                      keel::MutArrayRef<Value> out, CallContext &cctx) {

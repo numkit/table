@@ -57,12 +57,21 @@ JoinKeySpec parseJoinKeys(const TablePayload *lp, const TablePayload *rp,
     }
     for (const auto &kn : leftKeys) {
         const keel::i32 idx = lp->findVar(kn);
-        if (idx >= 0) spec.lKeyCols.push_back(keel::as<keel::usize>(idx));
+        if (idx < 0)
+            throw Error(keel::format("{}: unrecognized key variable '{}'", fn, kn),
+                        0, 0, fn, "", keel::format("numkit:{}:unknownKey", fn));
+        spec.lKeyCols.push_back(keel::as<keel::usize>(idx));
     }
     for (const auto &kn : rightKeys) {
         const keel::i32 idx = rp->findVar(kn);
-        if (idx >= 0) spec.rKeyCols.push_back(keel::as<keel::usize>(idx));
+        if (idx < 0)
+            throw Error(keel::format("{}: unrecognized key variable '{}'", fn, kn),
+                        0, 0, fn, "", keel::format("numkit:{}:unknownKey", fn));
+        spec.rKeyCols.push_back(keel::as<keel::usize>(idx));
     }
+    if (spec.lKeyCols.empty() || spec.rKeyCols.empty() || spec.lKeyCols.size() != spec.rKeyCols.size())
+        throw Error(keel::format("{}: tables must share at least one key variable", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:noKeyVariables", fn));
     return spec;
 }
 
@@ -124,11 +133,17 @@ Value assembleSparseColumn(const Value &srcCol, keel::ArrayRef<keel::isize> rowM
 
     Value out = detail::makeMissingColumnLike(srcCol, nr, mr);
     if (srcCol.isString()) {
+        const keel::usize srcRows = srcCol.dims().rows();
         for (keel::usize cc = 0u; cc < nc; ++cc) {
             for (keel::usize r = 0u; r < nr; ++r) {
                 if (rowMap[r] >= 0) {
                     const keel::usize sr = keel::as<keel::usize>(rowMap[r]);
-                    out.stringElemSet(r + cc * nr, srcCol.stringElem(sr + cc * srcCol.dims().rows()));
+                    const keel::usize sIdx = sr + cc * srcRows;
+                    const keel::usize dIdx = r + cc * nr;
+                    if (srcCol.stringIsMissing(sIdx))
+                        out.stringSetMissing(dIdx);
+                    else
+                        out.stringElemSet(dIdx, srcCol.stringElemRef(sIdx));
                 }
             }
         }
@@ -289,8 +304,37 @@ void join(const Value &left, const Value &right, keel::ArrayRef<Value> opts,
     }
 }
 
-void outerjoin(const Value &left, const Value &right, keel::ArrayRef<Value> opts,
-               keel::MutArrayRef<Value> outs, keel::Allocator *mr)
+namespace {
+
+keel::String resolveOuterjoinArgName(const Value &tbl,
+                                     PluginContext *ctx,
+                                     Environment *env,
+                                     keel::Allocator *alloc)
+{
+    keel::String found(alloc);
+    if (!ctx) return found;
+    auto scanEnv = [&](Environment *targetEnv) {
+        if (!found.empty()) return;
+        ctx->forEachEnvVar(targetEnv, [&](keel::StringRef vname, const Value &vval) {
+            if (!found.empty() || vname == "ans") return;
+            if (tbl.sharesStorageWith(vval)) found = keel::String::from(vname, alloc);
+        });
+    };
+    if (env) scanEnv(env);
+    if (found.empty()) {
+        if (Environment *caller = ctx->callerEnv(0u)) scanEnv(caller);
+    }
+    if (found.empty()) scanEnv(nullptr);
+    return found;
+}
+
+} // namespace
+
+namespace detail {
+
+void outerjoinCtx(const Value &left, const Value &right, keel::ArrayRef<Value> opts,
+                  PluginContext *ctx, Environment *env,
+                  keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     const TablePayload *lp = detail::tableCst(left);
     const TablePayload *rp = detail::tableCst(right);
@@ -298,6 +342,12 @@ void outerjoin(const Value &left, const Value &right, keel::ArrayRef<Value> opts
         throw Error("outerjoin: first two arguments must be tables",
                     0, 0, "outerjoin", "", "numkit:outerjoin:notATable");
     keel::Allocator *alloc = detail::effAlloc(mr);
+    keel::String lName = resolveOuterjoinArgName(left, ctx, env, alloc);
+    keel::String rName = resolveOuterjoinArgName(right, ctx, env, alloc);
+    const bool useArgNames = !lName.empty() && !rName.empty() && lName != rName;
+    const keel::String lSuffix = keel::format_alloc(alloc, "_{}", useArgNames ? lName.as_ref() : keel::StringRef("left"));
+    const keel::String rSuffix = keel::format_alloc(alloc, "_{}", useArgNames ? rName.as_ref() : keel::StringRef("right"));
+
     JoinKeySpec spec = parseJoinKeys(lp, rp, opts, "outerjoin", alloc);
     const bool keepUnmatchedLeft = spec.joinType.is_one_of_ignore_ascii_case({"full", "left"});
     const bool keepUnmatchedRight = spec.joinType.is_one_of_ignore_ascii_case({"full", "right"});
@@ -352,7 +402,7 @@ void outerjoin(const Value &left, const Value &right, keel::ArrayRef<Value> opts
         }
         keel::String vn = lp->varNames[j].clone(alloc);
         if (kIdx >= 0 && !spec.mergeKeys && rp->findVar(vn) >= 0)
-            vn.append("_left");
+            vn.append(lSuffix.as_ref());
         Value col = assembleSparseColumn(lp->cols[j], lRows.as_ref(), mr);
         if (kIdx >= 0 && spec.mergeKeys) {
             Value rKeyCol = assembleSparseColumn(rp->cols[spec.rKeyCols[keel::as<keel::usize>(kIdx)]], rRows.as_ref(), mr);
@@ -374,14 +424,22 @@ void outerjoin(const Value &left, const Value &right, keel::ArrayRef<Value> opts
         const bool isKey = keel::find(spec.rKeyCols.begin(), spec.rKeyCols.end(), j) != spec.rKeyCols.end();
         if (isKey && spec.mergeKeys) continue;
         keel::String vn = rp->varNames[j].clone(alloc);
-        if (isKey && lp->findVar(vn) >= 0) vn.append("_right");
-        else if (res->findVar(vn) >= 0) vn.append("_right");
+        if (isKey && lp->findVar(vn) >= 0) vn.append(rSuffix.as_ref());
+        else if (res->findVar(vn) >= 0) vn.append(rSuffix.as_ref());
         res->varNames.push_back(keel::move(vn));
         res->cols.push_back(assembleSparseColumn(rp->cols[j], rRows.as_ref(), mr));
     }
     if (!outs.empty()) outs[0] = makeTableValue(keel::move(res), mr);
     if (outs.size() >= 2u) outs[1] = buildIndexVec(lRows.as_ref(), mr);
     if (outs.size() >= 3u) outs[2] = buildIndexVec(rRows.as_ref(), mr);
+}
+
+} // namespace detail
+
+void outerjoin(const Value &left, const Value &right, keel::ArrayRef<Value> opts,
+               keel::MutArrayRef<Value> outs, keel::Allocator *mr)
+{
+    detail::outerjoinCtx(left, right, opts, nullptr, nullptr, outs, mr);
 }
 
 } // namespace numkit::table

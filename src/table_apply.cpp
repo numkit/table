@@ -7,6 +7,7 @@
 #include <keel/format.h>
 
 #include <numkit/value/argcheck.hpp>
+#include <numkit/value/datatypes.hpp>
 #include <numkit/value/error.hpp>
 
 namespace numkit::table {
@@ -94,6 +95,11 @@ Value varfun(const Value &func, const Value &t, keel::ArrayRef<Value> opts,
             if (!isGrp[j]) inCols.push_back(j);
     }
 
+    const keel::StringRef rawFnName = func.funcHandleNameRef();
+    const keel::StringRef fnPrefix = (isValidFieldName(rawFnName) && !rawFnName.starts_with("__anon"))
+        ? rawFnName
+        : keel::StringRef("Fun");
+
     if (groupCols.empty()) {
         keel::Array<Value> results(alloc);
         results.reserve(inCols.size());
@@ -114,7 +120,7 @@ Value varfun(const Value &func, const Value &t, keel::ArrayRef<Value> opts,
         auto res = keel::make_arc_in<TablePayload>(alloc, alloc);
         res->nrows = results.empty() ? 0u : results[0].dims().rows();
         for (keel::usize k = 0u; k < inCols.size(); ++k) {
-            res->varNames.push_back(keel::format_alloc(alloc, "Fun_{}", p->varNames[inCols[k]]));
+            res->varNames.push_back(keel::format_alloc(alloc, "{}_{}", fnPrefix, p->varNames[inCols[k]]));
             res->cols.push_back(results[k]);
         }
         return makeTableValue(keel::move(res), mr);
@@ -160,7 +166,7 @@ Value varfun(const Value &func, const Value &t, keel::ArrayRef<Value> opts,
             Value sub = detail::sliceColumnRows(p->cols[ci], groups[g].as_ref(), mr);
             gVals.push_back(ctx->callFunctionHandle(func, keel::ArrayRef<Value>(&sub, 1u)));
         }
-        res->varNames.push_back(keel::format_alloc(alloc, "Fun_{}", p->varNames[ci]));
+        res->varNames.push_back(keel::format_alloc(alloc, "{}_{}", fnPrefix, p->varNames[ci]));
         Value tmpTbl = packCellAsFormat(gVals, "table", "Tmp", mr);
         res->cols.push_back(detail::tableCst(tmpTbl)->cols[0]);
     }
