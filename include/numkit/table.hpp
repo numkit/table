@@ -8,6 +8,7 @@
 #include <keel/ref.h>
 
 #include <numkit/value/value.hpp>
+#include <numkit/value/value_out.hpp>
 
 #ifndef NUMKIT_TABLE_API
 #  if defined(_WIN32) || defined(__CYGWIN__)
