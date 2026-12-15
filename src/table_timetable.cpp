@@ -9,6 +9,7 @@
 #include <keel/math.h>
 
 #include <numkit/value/error.hpp>
+#include <numkit/value/tensor_ops.hpp>
 
 namespace numkit::table {
 
@@ -78,7 +79,7 @@ Value retime(const Value &tt, const Value &newTimeBasisVal, const Value &methodV
     rtElems.reserve(nb);
     for (keel::usize g = 0u; g < nb; ++g)
         rtElems.push_back(makeQuarterStart(buckets[g].y, quarterly ? buckets[g].b : 1));
-    res->rowTimes = Value::vertcat(rtElems.data(), rtElems.size(), mr);
+    res->rowTimes = vertcat(keel::ArrayRef<Value>(rtElems.data(), rtElems.size()), mr);
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     for (keel::usize j = 0u; j < p->width(); ++j) {
@@ -184,7 +185,7 @@ Value synchronize(const Value &tt1, keel::ArrayRef<Value> opts, keel::Allocator 
         sortedDt[i] = allDt[ord[i]];
         sortedSd[i] = allSd[ord[i]];
     }
-    res->rowTimes = Value::vertcat(sortedDt.data(), sortedDt.size(), mr);
+    res->rowTimes = vertcat(keel::ArrayRef<Value>(sortedDt.data(), sortedDt.size()), mr);
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     for (const auto *tp : tables) {

@@ -13,6 +13,8 @@
 
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
+#include <numkit/value/datatypes.hpp>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::table::detail {
 namespace {
@@ -349,7 +351,7 @@ void methodStandardizeMissing(Value &self, keel::ArrayRef<Value> args, keel::usi
             }
         }
         Value numInd, strInd;
-        if (!numVals.empty()) numInd = Value::fromRow(numVals.as_ref(), mr);
+        if (!numVals.empty()) numInd = fromRow(numVals.as_ref(), mr);
         if (!strVals.empty()) {
             strInd = Value::stringArray(1u, strVals.size(), mr);
             for (keel::usize k = 0u; k < strVals.size(); ++k) strInd.stringElemSet(k, strVals[k].as_ref());
@@ -357,17 +359,17 @@ void methodStandardizeMissing(Value &self, keel::ArrayRef<Value> args, keel::usi
         for (keel::usize c : dataCols) {
             Value &col = res->cols[c];
             if ((col.isString() || col.isCell()) && !strInd.isUnset())
-                col = col.standardizeMissing(strInd, mr);
+                col = standardizeMissing(col, strInd, mr);
             else if ((col.isNumeric() || col.isLogical()) && !numInd.isUnset())
-                col = col.standardizeMissing(numInd, mr);
+                col = standardizeMissing(col, numInd, mr);
         }
     } else {
         for (keel::usize c : dataCols) {
             Value &col = res->cols[c];
             if ((col.isString() || col.isCell()) && ind.isText())
-                col = col.standardizeMissing(ind, mr);
+                col = standardizeMissing(col, ind, mr);
             else if ((col.isNumeric() || col.isLogical()) && (ind.isNumeric() || ind.isLogical()))
-                col = col.standardizeMissing(ind, mr);
+                col = standardizeMissing(col, ind, mr);
         }
     }
     out[0] = makeTableValue(keel::move(res), mr);

@@ -6,6 +6,7 @@
 #include <numkit/table.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/table_payload.hpp>
+#include <numkit/value/tensor_ops.hpp>
 
 #include <keel/array.h>
 #include <keel/memory.h>
@@ -256,7 +257,7 @@ TEST(TableCppApiTest, TimetableConstructionAndSync)
             st->native = keel::make_arc<SerialTimePayload>(d);
             elems.push_back(Value::object("datetime", keel::move(st), false));
         }
-        return Value::vertcat(elems.data(), elems.size());
+        return numkit::vertcat(keel::ArrayRef<numkit::Value>(elems.data(), elems.size()));
     };
 
     Value args1[4] = {makeDtVec({738887.0, 738918.0}), makeColVec({10.0, 20.0}),

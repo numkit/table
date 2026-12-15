@@ -12,6 +12,7 @@
 
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
+#include <numkit/value/subscripts.hpp>
 
 namespace numkit::table {
 
@@ -414,7 +415,7 @@ void outerjoinCtx(const Value &left, const Value &right, keel::ArrayRef<Value> o
                 keel::Array<keel::usize> allC(alloc);
                 allC.resize(col.dims().cols());
                 keel::iota(allC.begin(), allC.end(), keel::usize{0});
-                col.indexSet2D(fillIdx.data(), fillIdx.size(), allC.data(), allC.size(), patch);
+                indexSet2D(col, fillIdx.data(), fillIdx.size(), allC.data(), allC.size(), patch);
             }
         }
         res->varNames.push_back(keel::move(vn));

@@ -11,6 +11,7 @@
 
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
+#include <numkit/value/subscripts.hpp>
 
 namespace numkit::table {
 
@@ -140,7 +141,7 @@ Value splitvars(const Value &t, keel::ArrayRef<Value> opts, keel::Allocator *mr)
                     ? explicitNames[expIdx++].clone(alloc)
                     : keel::format_alloc(alloc, "{}_{}", p->varNames[j], c + 1u);
                 out->varNames.push_back(keel::move(nm));
-                out->cols.push_back(col.indexGet2D(allR.data(), p->nrows, &c, 1u, mr));
+                out->cols.push_back(indexGet2D(col, allR.data(), p->nrows, &c, 1u, mr));
             }
         }
     }

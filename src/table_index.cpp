@@ -11,6 +11,8 @@
 
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
+#include <numkit/value/subscripts.hpp>
+#include <numkit/value/tensor_ops.hpp>
 
 namespace numkit::table::detail {
 
@@ -21,7 +23,7 @@ static Value concatColumnVert(const Value &c1, const Value &c2, keel::Allocator 
     const keel::usize totR = nr1 + nr2;
     if (c1.isObject() && c2.isObject()) {
         Value pair[2] = {c1, c2};
-        return Value::vertcat(pair, 2u, mr);
+        return vertcat(keel::ArrayRef<Value>(pair, 2u), mr);
     }
     if (c1.isCell() && c2.isCell()) {
         Value col = Value::cell(totR, nc, mr);
@@ -176,7 +178,7 @@ void initTableIndexingAndOps(BuiltinClass &c)
                 keel::Array<keel::usize> allC(alloc);
                 allC.resize(col.dims().cols());
                 keel::iota(allC.begin(), allC.end(), keel::usize{0});
-                col.indexSet2D(rIdx.data(), rIdx.size(), allC.data(), allC.size(), rp->cols[k]);
+                indexSet2D(col, rIdx.data(), rIdx.size(), allC.data(), allC.size(), rp->cols[k]);
             }
             return;
         }
@@ -192,7 +194,7 @@ void initTableIndexingAndOps(BuiltinClass &c)
                 } else {
                     for (keel::usize i = 0u; i < rIdx.size(); ++i) {
                         keel::usize r1 = rIdx[i], c0 = 0u;
-                        col.indexSet2D(&r1, 1u, &c0, 1u, rhs.cellAt(i + k * rIdx.size()));
+                        indexSet2D(col, &r1, 1u, &c0, 1u, rhs.cellAt(i + k * rIdx.size()));
                     }
                 }
             }
@@ -242,7 +244,7 @@ void initTableIndexingAndOps(BuiltinClass &c)
             keel::Array<keel::usize> allC;
             allC.resize(col.dims().cols());
             keel::iota(allC.begin(), allC.end(), keel::usize{0});
-            col.indexSet2D(rIdx.data(), rIdx.size(), allC.data(), allC.size(), rhs);
+            indexSet2D(col, rIdx.data(), rIdx.size(), allC.data(), allC.size(), rhs);
             return;
         }
         for (keel::usize k = 0u; k < cIdx.size(); ++k) {
@@ -251,13 +253,13 @@ void initTableIndexingAndOps(BuiltinClass &c)
             allC.resize(col.dims().cols());
             keel::iota(allC.begin(), allC.end(), keel::usize{0});
             if (rhs.isScalar()) {
-                col.indexSet2D(rIdx.data(), rIdx.size(), allC.data(), allC.size(), rhs);
+                indexSet2D(col, rIdx.data(), rIdx.size(), allC.data(), allC.size(), rhs);
             } else {
                 keel::Array<keel::usize> rhsRows;
                 rhsRows.resize(rIdx.size());
                 keel::iota(rhsRows.begin(), rhsRows.end(), keel::usize{0});
-                Value colSlice = rhs.indexGet2D(rhsRows.data(), rhsRows.size(), &k, 1u, nullptr);
-                col.indexSet2D(rIdx.data(), rIdx.size(), allC.data(), allC.size(), colSlice);
+                Value colSlice = indexGet2D(rhs, rhsRows.data(), rhsRows.size(), &k, 1u, nullptr);
+                indexSet2D(col, rIdx.data(), rIdx.size(), allC.data(), allC.size(), colSlice);
             }
         }
     });

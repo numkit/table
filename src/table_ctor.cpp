@@ -11,6 +11,8 @@
 
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
+#include <numkit/value/subscripts.hpp>
+#include <numkit/value/tensor_ops.hpp>
 
 namespace numkit::table::detail {
 
@@ -39,7 +41,7 @@ Value sliceColumnRows(const Value &col,
     keel::Array<keel::usize> cIdx(effAlloc(mr));
     cIdx.resize(nc);
     keel::iota(cIdx.begin(), cIdx.end(), keel::usize{0});
-    return col.indexGet2D(rIdx.data(), rIdx.size(), cIdx.data(), cIdx.size(), mr);
+    return indexGet2D(col, rIdx.data(), rIdx.size(), cIdx.data(), cIdx.size(), mr);
 }
 
 keel::Arc<TablePayload> sliceTableRows(const TablePayload *p,
@@ -96,7 +98,7 @@ keel::Array<keel::usize> resolveTableSubscript(const Value &sub,
         }
         return idx;
     }
-    return Value::resolveIndices(sub, limit);
+    return resolveIndices(sub, limit);
 }
 
 Value extractBraceArray(const TablePayload *p,
@@ -207,7 +209,7 @@ Value makeMissingColumnLike(const Value &col, keel::usize nrows, keel::Allocator
                     st->native = nanNative->clone(effAlloc(mr));
                     elems.push_back(Value::object(col.objectClassNameRef(), keel::move(st), false, mr));
                 }
-                return Value::vertcat(elems.data(), elems.size(), mr);
+                return vertcat(keel::ArrayRef<Value>(elems.data(), elems.size()), mr);
             }
         }
     }

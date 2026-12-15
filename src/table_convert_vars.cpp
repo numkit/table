@@ -13,6 +13,7 @@
 
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
+#include <numkit/value/subscripts.hpp>
 
 namespace numkit::table {
 
@@ -151,7 +152,7 @@ Value array2table(const Value &a, keel::ArrayRef<Value> opts, keel::Allocator *m
     rIdx.resize(nr);
     keel::iota(rIdx.begin(), rIdx.end(), keel::usize{0});
     for (keel::usize j = 0u; j < nc; ++j) {
-        p->cols.push_back(a.indexGet2D(rIdx.data(), nr, &j, 1u, mr));
+        p->cols.push_back(indexGet2D(a, rIdx.data(), nr, &j, 1u, mr));
         p->varNames.push_back(keel::format_alloc(alloc, "Var{}", j + 1u));
     }
     applyTableMetaOpts(p.get(), opts, nr, nc, "array2table", alloc);

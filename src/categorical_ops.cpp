@@ -11,6 +11,7 @@
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/dims_args.hpp>
 #include <numkit/value/error.hpp>
+#include <numkit/value/datatypes.hpp>
 
 namespace numkit::table {
 
@@ -500,7 +501,7 @@ Value catTabulate(const Value &self, keel::Allocator *mr)
         const auto *el = catElem(self, i);
         if (el && el->code >= 1u && el->code <= k) { ++cnt[el->code - 1u]; ++totalDefined; }
     }
-    return Value::cellFromGrid(k, 3u, mr, [&](keel::usize r, keel::usize c) {
+    return cellFromGrid(k, 3u, mr, [&](keel::usize r, keel::usize c) {
         if (c == 0u) return Value::fromString(schema->categories[r], mr);
         if (c == 1u) return Value::scalar(keel::as<keel::f64>(cnt[r]), mr);
         return Value::scalar(totalDefined > 0u ? (keel::as<keel::f64>(cnt[r]) * 100.0 / keel::as<keel::f64>(totalDefined)) : 0.0, mr);
