@@ -93,15 +93,15 @@ void methodSummary(Value &self, keel::ArrayRef<Value>, keel::usize nargout,
     const TablePayload *p = detail::tableCst(self);
     keel::Allocator *mr = detail::ctxAlloc(ctx.engine);
     keel::Allocator *alloc = detail::effAlloc(mr);
-    Value s = Value::structure(mr);
+    Value s = structs::create(mr);
     for (keel::usize j = 0u; j < p->width(); ++j) {
         const Value &col = p->cols[j];
-        Value vs = Value::structure(mr);
+        Value vs = structs::create(mr);
         Value sz = Value::matrix(1u, 2u, ValueType::DOUBLE, mr);
         sz.doubleDataMut()[0] = keel::as<keel::f64>(col.dims().rows());
         sz.doubleDataMut()[1] = keel::as<keel::f64>(col.dims().cols());
-        vs.field("Size") = keel::move(sz);
-        vs.field("Type") = col.isObject()
+        structs::fieldMut(vs, "Size") = keel::move(sz);
+        structs::fieldMut(vs, "Type") = col.isObject()
                          ? Value::fromString(objects::classNameRef(col), mr)
                          : Value::fromString(mtypeName(col.type()), mr);
         if (col.isNumeric() && col.numel() > 0u) {
@@ -122,12 +122,12 @@ void methodSummary(Value &self, keel::ArrayRef<Value>, keel::usize nargout,
                 keel::sort(vals.begin(), vals.end());
                 const keel::usize mid = vals.size() / 2u;
                 const keel::f64 med = (vals.size() % 2u == 1u) ? vals[mid] : 0.5 * (vals[mid - 1u] + vals[mid]);
-                vs.field("Min") = Value::scalar(mn, mr);
-                vs.field("Median") = Value::scalar(med, mr);
-                vs.field("Max") = Value::scalar(mx, mr);
+                structs::fieldMut(vs, "Min") = Value::scalar(mn, mr);
+                structs::fieldMut(vs, "Median") = Value::scalar(med, mr);
+                structs::fieldMut(vs, "Max") = Value::scalar(mx, mr);
             }
         }
-        s.field(p->varNames[j]) = keel::move(vs);
+        structs::fieldMut(s, p->varNames[j]) = keel::move(vs);
     }
     if (nargout > 0u && !out.empty()) out[0] = keel::move(s);
 }

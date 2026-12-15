@@ -215,14 +215,14 @@ Value struct2table(const Value &s, keel::ArrayRef<Value> opts, keel::Allocator *
             argcheck::optCustom("RowNames", [&](const Value &val) {
                 rnames = TablePayload::extractNames(val, "struct2table", "RowNames", alloc);
             }));
-    auto fnames = s.fieldNamesInOrder();
+    auto fnames = structs::fieldNamesInOrder(s);
     auto p = keel::make_arc_in<TablePayload>(alloc, alloc);
     p->varNames.reserve(fnames.size());
     for (keel::usize j = 0u; j < fnames.size(); ++j)
         p->varNames.push_back(keel::String::from(fnames[j].as_ref(), alloc));
-    if (!s.isStructArray() && !asArray) {
+    if (!structs::isArray(s) && !asArray) {
         for (keel::usize j = 0u; j < fnames.size(); ++j) {
-            const Value &fv = s.field(fnames[j]);
+            const Value &fv = structs::field(s, fnames[j]);
             const keel::usize r = fv.dims().rows();
             if (j == 0u)
                 p->nrows = r;
@@ -232,16 +232,16 @@ Value struct2table(const Value &s, keel::ArrayRef<Value> opts, keel::Allocator *
             p->cols.push_back(fv);
         }
     } else {
-        const keel::usize nr = s.isStructArray() ? s.numel() : 1u;
+        const keel::usize nr = structs::isArray(s) ? s.numel() : 1u;
         p->nrows = nr;
         for (keel::usize j = 0u; j < fnames.size(); ++j) {
             const keel::String &fn = fnames[j];
             auto getter = [&](keel::usize i) -> const Value & {
-                if (s.isStructArray()) {
-                    const Value *found = s.structArrayElem(i).get(fn);
+                if (structs::isArray(s)) {
+                    const Value *found = structs::arrayElem(s, i).get(fn);
                     return found ? *found : Value::Empty;
                 }
-                return s.field(fn);
+                return structs::field(s, fn);
             };
             p->cols.push_back(packUniformColumn(getter, nr, mr));
         }
@@ -263,29 +263,29 @@ Value table2struct(const Value &t, keel::ArrayRef<Value> opts, keel::Allocator *
         .unknownTag("unknownOption")
         .parse(argcheck::optBool(toScalar, "ToScalar"));
     if (toScalar) {
-        Value s = Value::structure(mr);
+        Value s = structs::create(mr);
         for (keel::usize j = 0u; j < p->width(); ++j)
-            s.field(p->varNames[j]) = p->cols[j];
+            structs::fieldMut(s, p->varNames[j]) = p->cols[j];
         return s;
     }
     if (p->nrows == 1u) {
-        Value s = Value::structure(mr);
+        Value s = structs::create(mr);
         const keel::usize r0 = 0u;
         for (keel::usize j = 0u; j < p->width(); ++j) {
             const Value &col = p->cols[j];
-            s.field(p->varNames[j]) = (col.isCell() && col.dims().cols() == 1u)
+            structs::fieldMut(s, p->varNames[j]) = (col.isCell() && col.dims().cols() == 1u)
                 ? cells::at(col, 0u)
                 : detail::sliceColumnRows(col, keel::ArrayRef<keel::usize>(&r0, 1u), mr);
         }
         return s;
     }
-    Value sa = Value::structArray(p->nrows, 1u, mr);
+    Value sa = structs::createArray(p->nrows, 1u, mr);
     for (keel::usize j = 0u; j < p->width(); ++j)
-        sa.setFieldAll(p->varNames[j], Value::Empty);
+        structs::setFieldAll(sa, p->varNames[j], Value::Empty);
     for (keel::usize i = 0u; i < p->nrows; ++i) {
         for (keel::usize j = 0u; j < p->width(); ++j) {
             const Value &col = p->cols[j];
-            sa.setField(i, p->varNames[j], (col.isCell() && col.dims().cols() == 1u)
+            structs::setField(sa, i, p->varNames[j], (col.isCell() && col.dims().cols() == 1u)
                 ? cells::at(col, i)
                 : detail::sliceColumnRows(col, keel::ArrayRef<keel::usize>(&i, 1u), mr));
         }

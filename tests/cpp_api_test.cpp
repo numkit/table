@@ -116,7 +116,7 @@ TEST(TableCppApiTest, ConstructPredicatesAndConversions)
     EXPECT_DOUBLE_EQ(tbl::height(tc).toScalar(), 3.0);
 
     const Value st = tbl::table2struct(t);
-    EXPECT_TRUE(st.isStructArray());
+    EXPECT_TRUE(numkit::structs::isArray(st));
     EXPECT_EQ(st.numel(), 3u);
     const Value ts = tbl::struct2table(st);
     EXPECT_DOUBLE_EQ(tbl::height(ts).toScalar(), 3.0);
