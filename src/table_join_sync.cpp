@@ -14,6 +14,8 @@
 #include <numkit/value/error.hpp>
 #include <numkit/value/subscripts.hpp>
 #include <numkit/value/object.hpp>
+#include <numkit/value/cell_ops.hpp>
+#include <numkit/value/string_ops.hpp>
 
 namespace numkit::table {
 
@@ -142,10 +144,10 @@ Value assembleSparseColumn(const Value &srcCol, keel::ArrayRef<keel::isize> rowM
                     const keel::usize sr = keel::as<keel::usize>(rowMap[r]);
                     const keel::usize sIdx = sr + cc * srcRows;
                     const keel::usize dIdx = r + cc * nr;
-                    if (srcCol.stringIsMissing(sIdx))
-                        out.stringSetMissing(dIdx);
+                    if (strings::isMissing(srcCol, sIdx))
+                        strings::setMissing(out, dIdx);
                     else
-                        out.stringElemSet(dIdx, srcCol.stringElemRef(sIdx));
+                        strings::elemSet(out, dIdx, strings::elemRef(srcCol, sIdx));
                 }
             }
         }
@@ -156,7 +158,7 @@ Value assembleSparseColumn(const Value &srcCol, keel::ArrayRef<keel::isize> rowM
             for (keel::usize r = 0u; r < nr; ++r) {
                 if (rowMap[r] >= 0) {
                     const keel::usize sr = keel::as<keel::usize>(rowMap[r]);
-                    out.cellAt(r + cc * nr) = srcCol.cellAt(sr + cc * srcCol.dims().rows());
+                    cells::atMut(out, r + cc * nr) = cells::at(srcCol, sr + cc * srcCol.dims().rows());
                 }
             }
         }

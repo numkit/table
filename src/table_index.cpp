@@ -13,6 +13,8 @@
 #include <numkit/value/error.hpp>
 #include <numkit/value/subscripts.hpp>
 #include <numkit/value/tensor_ops.hpp>
+#include <numkit/value/cell_ops.hpp>
+#include <numkit/value/string_ops.hpp>
 
 namespace numkit::table::detail {
 
@@ -26,18 +28,18 @@ static Value concatColumnVert(const Value &c1, const Value &c2, keel::Allocator 
         return vertcat(keel::ArrayRef<Value>(pair, 2u), mr);
     }
     if (c1.isCell() && c2.isCell()) {
-        Value col = Value::cell(totR, nc, mr);
+        Value col = numkit::cells::create(totR, nc, mr);
         for (keel::usize cc = 0u; cc < nc; ++cc) {
-            for (keel::usize r = 0u; r < nr1; ++r) col.cellAt(r + cc * totR) = c1.cellAt(r + cc * nr1);
-            for (keel::usize r = 0u; r < nr2; ++r) col.cellAt((nr1 + r) + cc * totR) = c2.cellAt(r + cc * nr2);
+            for (keel::usize r = 0u; r < nr1; ++r) numkit::cells::atMut(col, r + cc * totR) = numkit::cells::at(c1, r + cc * nr1);
+            for (keel::usize r = 0u; r < nr2; ++r) numkit::cells::atMut(col, (nr1 + r) + cc * totR) = numkit::cells::at(c2, r + cc * nr2);
         }
         return col;
     }
     if (c1.isString() && c2.isString()) {
-        Value col = Value::stringArray(totR, nc, mr);
+        Value col = numkit::strings::array(totR, nc, mr);
         for (keel::usize cc = 0u; cc < nc; ++cc) {
-            for (keel::usize r = 0u; r < nr1; ++r) col.copyStringSlot(r + cc * totR, c1, r + cc * nr1);
-            for (keel::usize r = 0u; r < nr2; ++r) col.copyStringSlot((nr1 + r) + cc * totR, c2, r + cc * nr2);
+            for (keel::usize r = 0u; r < nr1; ++r) numkit::strings::copySlot(col, r + cc * totR, c1, r + cc * nr1);
+            for (keel::usize r = 0u; r < nr2; ++r) numkit::strings::copySlot(col, (nr1 + r) + cc * totR, c2, r + cc * nr2);
         }
         return col;
     }
@@ -190,11 +192,11 @@ void initTableIndexingAndOps(BuiltinClass &c)
                 Value &col = p->cols[cIdx[k]];
                 if (col.isCell()) {
                     for (keel::usize i = 0u; i < rIdx.size(); ++i)
-                        col.cellAt(rIdx[i]) = rhs.cellAt(i + k * rIdx.size());
+                        numkit::cells::atMut(col, rIdx[i]) = numkit::cells::at(rhs, i + k * rIdx.size());
                 } else {
                     for (keel::usize i = 0u; i < rIdx.size(); ++i) {
                         keel::usize r1 = rIdx[i], c0 = 0u;
-                        indexSet2D(col, &r1, 1u, &c0, 1u, rhs.cellAt(i + k * rIdx.size()));
+                        indexSet2D(col, &r1, 1u, &c0, 1u, numkit::cells::at(rhs, i + k * rIdx.size()));
                     }
                 }
             }

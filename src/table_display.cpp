@@ -7,6 +7,8 @@
 #include <keel/format.h>
 #include <keel/math.h>
 #include <numkit/value/object.hpp>
+#include <numkit/value/cell_ops.hpp>
+#include <numkit/value/string_ops.hpp>
 
 namespace numkit::table::detail {
 
@@ -19,11 +21,11 @@ keel::String formatTableCell(const Value &col, keel::usize row)
     if (col.isCell()) {
         if (nc > 1u)
             return keel::format("{1x{} cell}", nc);
-        const Value &el = col.cellAt(row);
+        const Value &el = numkit::cells::at(col, row);
         if (el.isChar())
             return keel::format("'{}'", el.toString());
         if (el.isString() && el.numel() == 1u)
-            return keel::format("\"{}\"", el.stringElem(0u));
+            return keel::format("\"{}\"", numkit::strings::elem(el, 0u));
         if (el.isScalar() && (el.isNumeric() || el.isLogical())) {
             if (el.isLogical())
                 return keel::String::from(el.toBool() ? "true" : "false");
@@ -33,7 +35,7 @@ keel::String formatTableCell(const Value &col, keel::usize row)
     }
     if (col.isString()) {
         if (nc == 1u)
-            return keel::format("\"{}\"", col.stringElem(row));
+            return keel::format("\"{}\"", numkit::strings::elem(col, row));
         return keel::format("{}-D string", nc);
     }
     if (col.isChar()) {
@@ -90,13 +92,13 @@ keel::i32 compareColumnRows(const Value &col, keel::usize r1, keel::usize r2)
         return (a < b) ? -1 : (a > b ? 1 : 0);
     }
     if (col.isString()) {
-        keel::String a = col.stringElem(r1);
-        keel::String b = col.stringElem(r2);
+        keel::String a = numkit::strings::elem(col, r1);
+        keel::String b = numkit::strings::elem(col, r2);
         return a.as_ref() < b.as_ref() ? -1 : (a.as_ref() > b.as_ref() ? 1 : 0);
     }
     if (col.isCell()) {
-        const Value &ca = col.cellAt(r1);
-        const Value &cb = col.cellAt(r2);
+        const Value &ca = numkit::cells::at(col, r1);
+        const Value &cb = numkit::cells::at(col, r2);
         if (ca.isText() && cb.isText()) {
             keel::String a = ca.toString();
             keel::String b = cb.toString();

@@ -15,6 +15,8 @@
 #include <numkit/value/error.hpp>
 #include <numkit/value/subscripts.hpp>
 #include <numkit/value/object.hpp>
+#include <numkit/value/cell_ops.hpp>
+#include <numkit/value/string_ops.hpp>
 
 namespace numkit::table {
 
@@ -51,12 +53,12 @@ Value packUniformColumn(keel::FunctionRef<const Value &(keel::usize)> getter,
         return col;
     }
     if (allString) {
-        Value col = Value::stringArray(nr, 1u, mr);
-        for (keel::usize i = 0u; i < nr; ++i) col.stringElemSet(i, getter(i).stringElem(0u));
+        Value col = strings::array(nr, 1u, mr);
+        for (keel::usize i = 0u; i < nr; ++i) strings::elemSet(col, i, strings::elem(getter(i), 0u));
         return col;
     }
-    Value col = Value::cell(nr, 1u, mr);
-    for (keel::usize i = 0u; i < nr; ++i) col.cellAt(i) = getter(i);
+    Value col = cells::create(nr, 1u, mr);
+    for (keel::usize i = 0u; i < nr; ++i) cells::atMut(col, i) = getter(i);
     return col;
 }
 
@@ -172,7 +174,7 @@ Value cell2table(const Value &c, keel::ArrayRef<Value> opts, keel::Allocator *mr
     auto p = keel::make_arc_in<TablePayload>(alloc, alloc);
     p->nrows = nr;
     for (keel::usize j = 0u; j < nc; ++j) {
-        auto getter = [&](keel::usize i) -> const Value & { return c.cellAt(i + j * nr); };
+        auto getter = [&](keel::usize i) -> const Value & { return cells::at(c, i + j * nr); };
         p->cols.push_back(packUniformColumn(getter, nr, mr));
         p->varNames.push_back(keel::format_alloc(alloc, "Var{}", j + 1u));
     }
@@ -183,14 +185,14 @@ Value cell2table(const Value &c, keel::ArrayRef<Value> opts, keel::Allocator *mr
 Value table2cell(const Value &t, keel::Allocator *mr)
 {
     const TablePayload *p = requireTable(t, "table2cell");
-    Value out = Value::cell(p->nrows, p->width(), mr);
+    Value out = cells::create(p->nrows, p->width(), mr);
     for (keel::usize j = 0u; j < p->width(); ++j) {
         const Value &col = p->cols[j];
         for (keel::usize i = 0u; i < p->nrows; ++i) {
             if (col.isCell() && col.dims().cols() == 1u)
-                out.cellAt(i + j * p->nrows) = col.cellAt(i);
+                cells::atMut(out, i + j * p->nrows) = cells::at(col, i);
             else
-                out.cellAt(i + j * p->nrows) = detail::sliceColumnRows(col, keel::ArrayRef<keel::usize>(&i, 1u), mr);
+                cells::atMut(out, i + j * p->nrows) = detail::sliceColumnRows(col, keel::ArrayRef<keel::usize>(&i, 1u), mr);
         }
     }
     return out;
@@ -272,7 +274,7 @@ Value table2struct(const Value &t, keel::ArrayRef<Value> opts, keel::Allocator *
         for (keel::usize j = 0u; j < p->width(); ++j) {
             const Value &col = p->cols[j];
             s.field(p->varNames[j]) = (col.isCell() && col.dims().cols() == 1u)
-                ? col.cellAt(0u)
+                ? cells::at(col, 0u)
                 : detail::sliceColumnRows(col, keel::ArrayRef<keel::usize>(&r0, 1u), mr);
         }
         return s;
@@ -284,7 +286,7 @@ Value table2struct(const Value &t, keel::ArrayRef<Value> opts, keel::Allocator *
         for (keel::usize j = 0u; j < p->width(); ++j) {
             const Value &col = p->cols[j];
             sa.setField(i, p->varNames[j], (col.isCell() && col.dims().cols() == 1u)
-                ? col.cellAt(i)
+                ? cells::at(col, i)
                 : detail::sliceColumnRows(col, keel::ArrayRef<keel::usize>(&i, 1u), mr));
         }
     }

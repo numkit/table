@@ -14,6 +14,8 @@
 #include <numkit/value/subscripts.hpp>
 #include <numkit/value/tensor_ops.hpp>
 #include <numkit/value/object.hpp>
+#include <numkit/value/cell_ops.hpp>
+#include <numkit/value/string_ops.hpp>
 
 namespace numkit::table::detail {
 
@@ -128,25 +130,25 @@ Value extractBraceArray(const TablePayload *p,
 
     const keel::usize nr = rIdx.size();
     if (allCell) {
-        Value out = Value::cell(nr, totalCols, mr);
+        Value out = cells::create(nr, totalCols, mr);
         keel::usize colOff = 0u;
         for (const auto &s : sliced) {
             const keel::usize sc = s.dims().cols();
             for (keel::usize j = 0u; j < sc; ++j)
                 for (keel::usize i = 0u; i < nr; ++i)
-                    out.cellAt(i + (colOff + j) * nr) = s.cellAt(i + j * nr);
+                    cells::atMut(out, i + (colOff + j) * nr) = cells::at(s, i + j * nr);
             colOff += sc;
         }
         return out;
     }
     if (allString) {
-        Value out = Value::stringArray(nr, totalCols, mr);
+        Value out = strings::array(nr, totalCols, mr);
         keel::usize colOff = 0u;
         for (const auto &s : sliced) {
             const keel::usize sc = s.dims().cols();
             for (keel::usize j = 0u; j < sc; ++j)
                 for (keel::usize i = 0u; i < nr; ++i)
-                    out.copyStringSlot(i + (colOff + j) * nr, s, i + j * nr);
+                    strings::copySlot(out, i + (colOff + j) * nr, s, i + j * nr);
             colOff += sc;
         }
         return out;
@@ -187,15 +189,15 @@ Value makeMissingColumnLike(const Value &col, keel::usize nrows, keel::Allocator
 {
     const keel::usize nc = keel::max<keel::usize>(1u, col.dims().cols());
     if (col.isString()) {
-        Value out = Value::stringArray(nrows, nc, mr);
+        Value out = strings::array(nrows, nc, mr);
         for (keel::usize i = 0u; i < nrows * nc; ++i)
-            out.stringSetMissing(i);
+            strings::setMissing(out, i);
         return out;
     }
     if (col.isCell()) {
-        Value c = Value::cell(nrows, nc, mr);
+        Value c = cells::create(nrows, nc, mr);
         for (keel::usize i = 0u; i < nrows * nc; ++i)
-            c.cellAt(i) = Value::matrix(0u, 0u, ValueType::DOUBLE, mr);
+            cells::atMut(c, i) = Value::matrix(0u, 0u, ValueType::DOUBLE, mr);
         return c;
     }
     if (col.isObject() && nrows > 0u) {
@@ -282,15 +284,15 @@ static Value makeTableSized(keel::ArrayRef<Value> args, keel::Allocator *mr, kee
         } else if (vt.equals_ignore_ascii_case("logical")) {
             p->cols.push_back(Value::matrix(nr, 1u, ValueType::LOGICAL, mr));
         } else if (vt.equals_ignore_ascii_case("string")) {
-            Value col = Value::stringArray(nr, 1u, mr);
+            Value col = strings::array(nr, 1u, mr);
             for (keel::usize r = 0u; r < nr; ++r)
-                col.stringSetMissing(r);
+                strings::setMissing(col, r);
             p->cols.push_back(keel::move(col));
         } else if (vt.is_one_of_ignore_ascii_case({"cell", "cellstr"})) {
-            Value col = Value::cell(nr, 1u, mr);
+            Value col = cells::create(nr, 1u, mr);
             const bool isCellStr = vt.equals_ignore_ascii_case("cellstr");
             for (keel::usize r = 0u; r < nr; ++r)
-                col.cellAt(r) = isCellStr ? Value::fromString("", mr) : Value::matrix(0u, 0u, ValueType::DOUBLE, mr);
+                cells::atMut(col, r) = isCellStr ? Value::fromString("", mr) : Value::matrix(0u, 0u, ValueType::DOUBLE, mr);
             p->cols.push_back(keel::move(col));
         } else {
             p->cols.push_back(Value::matrix(nr, 1u, ValueType::DOUBLE, mr));
@@ -457,11 +459,11 @@ void initTableProps(BuiltinClass &c)
         }
         if (!p->dimNames.empty() && name == p->dimNames[0]) {
             if (p->rowNames.empty()) {
-                out = Value::cell(0u, 0u, mr);
+                out = cells::create(0u, 0u, mr);
             } else {
-                out = Value::cell(p->rowNames.size(), 1u, mr);
+                out = cells::create(p->rowNames.size(), 1u, mr);
                 for (keel::usize i = 0u; i < p->rowNames.size(); ++i)
-                    out.cellAt(i) = Value::fromString(p->rowNames[i], mr);
+                    cells::atMut(out, i) = Value::fromString(p->rowNames[i], mr);
             }
             return true;
         }

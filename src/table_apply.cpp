@@ -10,6 +10,7 @@
 #include <numkit/value/datatypes.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/fn_handle.hpp>
+#include <numkit/value/cell_ops.hpp>
 
 namespace numkit::table {
 
@@ -32,8 +33,8 @@ Value packCellAsFormat(const keel::Array<Value> &elems,
     keel::Allocator *alloc = detail::effAlloc(mr);
     const keel::usize n = elems.size();
     if (fmt.equals_ignore_ascii_case("cell")) {
-        Value c = Value::cell(n, 1u, mr);
-        for (keel::usize i = 0u; i < n; ++i) c.cellAt(i) = elems[i];
+        Value c = cells::create(n, 1u, mr);
+        for (keel::usize i = 0u; i < n; ++i) cells::atMut(c, i) = elems[i];
         return c;
     }
     if (fmt.equals_ignore_ascii_case("uniform")) {
@@ -57,8 +58,8 @@ Value packCellAsFormat(const keel::Array<Value> &elems,
         for (keel::usize i = 0u; i < n; ++i) col.doubleDataMut()[i] = elems[i].toScalar();
         res->cols.push_back(keel::move(col));
     } else {
-        Value col = Value::cell(n, 1u, mr);
-        for (keel::usize i = 0u; i < n; ++i) col.cellAt(i) = elems[i];
+        Value col = cells::create(n, 1u, mr);
+        for (keel::usize i = 0u; i < n; ++i) cells::atMut(col, i) = elems[i];
         res->cols.push_back(keel::move(col));
     }
     res->varNames.push_back(keel::String::from(colName, alloc));
@@ -109,8 +110,8 @@ Value varfun(const Value &func, const Value &t, keel::ArrayRef<Value> opts,
             results.push_back(ctx->callFunctionHandle(func, keel::ArrayRef<Value>(&arg, 1u)));
         }
         if (outFmt.equals_ignore_ascii_case("cell")) {
-            Value c = Value::cell(1u, results.size(), mr);
-            for (keel::usize k = 0u; k < results.size(); ++k) c.cellAt(k) = results[k];
+            Value c = cells::create(1u, results.size(), mr);
+            for (keel::usize k = 0u; k < results.size(); ++k) cells::atMut(c, k) = results[k];
             return c;
         }
         if (outFmt.equals_ignore_ascii_case("uniform")) {
@@ -210,7 +211,7 @@ Value rowfun(const Value &func, const Value &t, keel::ArrayRef<Value> opts,
         for (keel::usize k = 0u; k < inCols.size(); ++k) {
             const Value &col = p->cols[inCols[k]];
             rowArgs[k] = (col.isCell() && col.dims().cols() == 1u)
-                ? col.cellAt(r)
+                ? cells::at(col, r)
                 : detail::sliceColumnRows(col, keel::ArrayRef<keel::usize>(&r, 1u), mr);
         }
         results.push_back(ctx->callFunctionHandle(func, rowArgs.as_ref()));

@@ -13,6 +13,8 @@
 #include <numkit/value/broadcast.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/object.hpp>
+#include <numkit/value/cell_ops.hpp>
+#include <numkit/value/string_ops.hpp>
 
 namespace numkit::table {
 
@@ -176,15 +178,15 @@ void extractCatInputs(const Value &a,
     items.reserve(n);
     if (a.isString()) {
         for (keel::usize i = 0u; i < n; ++i) {
-            const bool miss = a.stringIsMissing(i) || a.stringElemRef(i).empty();
-            keel::String s = miss ? keel::String(alloc) : keel::String(a.stringElemRef(i), alloc);
+            const bool miss = strings::isMissing(a, i) || strings::elemRef(a, i).empty();
+            keel::String s = miss ? keel::String(alloc) : keel::String(strings::elemRef(a, i), alloc);
             items.push_back(CatRawElem{miss, false, 0.0, keel::move(s)});
         }
         return;
     }
     if (a.isCell()) {
         for (keel::usize i = 0u; i < n; ++i) {
-            const Value &el = a.cellAt(i);
+            const Value &el = cells::at(a, i);
             if (el.isEmpty()) {
                 items.push_back(CatRawElem{true, false, 0.0, keel::String(alloc)});
             } else if (el.isText()) {
@@ -271,15 +273,15 @@ Value evalCategoricalCompare(keel::i32 cmpMode, const Value &lhs, const Value &r
         }
         keel::StringRef s;
         if (operand.isString()) {
-            if (operand.stringIsMissing(idx)) {
+            if (strings::isMissing(operand, idx)) {
                 isMiss = true;
                 return 0u;
             }
-            s = operand.stringElemRef(idx);
+            s = strings::elemRef(operand, idx);
         } else if (operand.isChar()) {
             s = operand.asStringRef();
         } else if (operand.isCell()) {
-            const Value &cel = operand.cellAt(idx);
+            const Value &cel = cells::at(operand, idx);
             if (!cel.isText()) {
                 isMiss = true;
                 return 0u;
@@ -601,14 +603,14 @@ void registerCategoricalClass(PluginContext &ctx)
         if (self.isScalar()) {
             const auto *el = catElem(self, 0u);
             out[0] = (!el || !el->schema || el->code == 0u || el->code > el->schema->categories.size())
-                         ? Value::stringMissing(mr) : Value::stringScalar(el->schema->categories[el->code - 1u], mr);
+                         ? strings::missing(mr) : strings::scalar(el->schema->categories[el->code - 1u], mr);
             return;
         }
         Value r = allocStringForDims(self.dims(), mr);
         for (keel::usize i = 0u; i < self.numel(); ++i) {
             const auto *el = catElem(self, i);
-            if (!el || !el->schema || el->code == 0u || el->code > el->schema->categories.size()) r.stringSetMissing(i);
-            else r.stringElemSet(i, el->schema->categories[el->code - 1u]);
+            if (!el || !el->schema || el->code == 0u || el->code > el->schema->categories.size()) strings::setMissing(r, i);
+            else strings::elemSet(r, i, el->schema->categories[el->code - 1u]);
         }
         out[0] = keel::move(r);
     });

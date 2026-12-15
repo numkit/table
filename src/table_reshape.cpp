@@ -12,6 +12,8 @@
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/subscripts.hpp>
+#include <numkit/value/cell_ops.hpp>
+#include <numkit/value/string_ops.hpp>
 
 namespace numkit::table {
 
@@ -65,18 +67,18 @@ Value makeStackedDataColumn(const TablePayload *p,
         return out;
     }
     if (allStr) {
-        Value out = Value::stringArray(totR, 1u, mr);
+        Value out = strings::array(totR, 1u, mr);
         for (keel::usize r = 0u; r < nr; ++r)
             for (keel::usize k = 0u; k < ns; ++k)
-                out.stringElemSet(r * ns + k, p->cols[stackCols[k]].stringElem(r));
+                strings::elemSet(out, r * ns + k, strings::elem(p->cols[stackCols[k]], r));
         return out;
     }
-    Value out = Value::cell(totR, 1u, mr);
+    Value out = cells::create(totR, 1u, mr);
     for (keel::usize r = 0u; r < nr; ++r) {
         for (keel::usize k = 0u; k < ns; ++k) {
             const Value &col = p->cols[stackCols[k]];
-            out.cellAt(r * ns + k) = (col.isCell() && col.dims().cols() == 1u)
-                ? col.cellAt(r)
+            cells::atMut(out, r * ns + k) = (col.isCell() && col.dims().cols() == 1u)
+                ? cells::at(col, r)
                 : detail::sliceColumnRows(col, keel::ArrayRef<keel::usize>(&r, 1u), mr);
         }
     }
@@ -171,12 +173,12 @@ Value mergevars(const Value &t, const Value &vars, keel::ArrayRef<Value> opts, k
     keel::iota(allR.begin(), allR.end(), keel::usize{0});
     Value merged;
     if (mergeAsCell) {
-        merged = Value::cell(p->nrows, mIdx.size(), mr);
+        merged = cells::create(p->nrows, mIdx.size(), mr);
         for (keel::usize k = 0u; k < mIdx.size(); ++k) {
             const Value &col = p->cols[mIdx[k]];
             for (keel::usize r = 0u; r < p->nrows; ++r) {
-                merged.cellAt(r + k * p->nrows) = (col.isCell() && col.dims().cols() == 1u)
-                    ? col.cellAt(r)
+                cells::atMut(merged, r + k * p->nrows) = (col.isCell() && col.dims().cols() == 1u)
+                    ? cells::at(col, r)
                     : detail::sliceColumnRows(col, keel::ArrayRef<keel::usize>(&r, 1u), mr);
             }
         }
@@ -243,11 +245,11 @@ void stack(const Value &t, const Value &vars, keel::ArrayRef<Value> opts,
     const keel::usize totR = nr * ns;
     keel::Array<keel::usize> srcRows(alloc);
     srcRows.reserve(totR);
-    Value indCol = Value::stringArray(totR, 1u, mr);
+    Value indCol = strings::array(totR, 1u, mr);
     for (keel::usize r = 0u; r < nr; ++r) {
         for (keel::usize k = 0u; k < ns; ++k) {
             srcRows.push_back(r);
-            indCol.stringElemSet(r * ns + k, p->varNames[stackCols[k]].as_ref());
+            strings::elemSet(indCol, r * ns + k, p->varNames[stackCols[k]].as_ref());
         }
     }
 
@@ -303,8 +305,8 @@ void unstack(const Value &t, const Value &vars, const Value &ivar,
 
     auto indText = [&](keel::usize r) -> keel::String {
         const Value &c = p->cols[indCol];
-        if (c.isString()) return c.stringElem(r, alloc);
-        if (c.isCell() && c.cellAt(r).isText()) return keel::String::from(c.cellAt(r).toString().as_ref(), alloc);
+        if (c.isString()) return strings::elem(c, r, alloc);
+        if (c.isCell() && cells::at(c, r).isText()) return keel::String::from(cells::at(c, r).toString().as_ref(), alloc);
         return detail::formatTableCell(c, r);
     };
 
@@ -364,10 +366,10 @@ void unstack(const Value &t, const Value &vars, const Value &ivar,
             for (keel::usize r = 0u; r < p->nrows; ++r) {
                 if (rowIndIdx[r] != ik) continue;
                 const keel::usize gr = rowGrpIdx[r];
-                if (newCol.isString() && src.isString()) newCol.stringElemSet(gr, src.stringElem(r));
+                if (newCol.isString() && src.isString()) strings::elemSet(newCol, gr, strings::elem(src, r));
                 else if (newCol.isCell()) {
-                    newCol.cellAt(gr) = src.isCell()
-                        ? src.cellAt(r)
+                    cells::atMut(newCol, gr) = src.isCell()
+                        ? cells::at(src, r)
                         : detail::sliceColumnRows(src, keel::ArrayRef<keel::usize>(&r, 1u), mr);
                 } else if (!sv.empty()) {
                     newCol.doubleDataMut()[gr] = sv[r];

@@ -9,6 +9,8 @@
 #include <numkit/value/tensor_ops.hpp>
 #include <numkit/value/fn_handle.hpp>
 #include <numkit/value/object.hpp>
+#include <numkit/value/cell_ops.hpp>
+#include <numkit/value/string_ops.hpp>
 
 #include <keel/array.h>
 #include <keel/memory.h>
@@ -32,19 +34,19 @@ Value makeColVec(std::initializer_list<keel::f64> vals)
 
 Value makeStrCol(std::initializer_list<const char *> vals)
 {
-    Value v = Value::stringArray(vals.size(), 1u);
+    Value v = numkit::strings::array(vals.size(), 1u);
     keel::usize i = 0u;
     for (const char *s : vals)
-        v.stringElemSet(i++, s);
+        numkit::strings::elemSet(v, i++, s);
     return v;
 }
 
 Value makeCellNames(std::initializer_list<const char *> names)
 {
-    Value c = Value::cell(1u, names.size());
+    Value c = numkit::cells::create(1u, names.size());
     keel::usize i = 0u;
     for (const char *s : names)
-        c.cellAt(i++) = Value::fromString(s);
+        numkit::cells::atMut(c, i++) = Value::fromString(s);
     return c;
 }
 
@@ -189,8 +191,8 @@ TEST(TableCppApiTest, JoinsStackUnstackAndCategorical)
     EXPECT_TRUE(tbl::iscategorical(cats).toBool());
     EXPECT_TRUE(tbl::isordinal(cats).toBool());
     EXPECT_EQ(tbl::categories(cats).numel(), 2u);
-    EXPECT_EQ(tbl::categories(cats).cellAt(0u).toString(), "low");
-    EXPECT_EQ(tbl::categories(cats).cellAt(1u).toString(), "high");
+    EXPECT_EQ(numkit::cells::at(tbl::categories(cats), 0u).toString(), "low");
+    EXPECT_EQ(numkit::cells::at(tbl::categories(cats), 1u).toString(), "high");
     const Value cnt = tbl::countcats(cats);
     EXPECT_DOUBLE_EQ(cnt.doubleData()[0u], 1.0);
     EXPECT_DOUBLE_EQ(cnt.doubleData()[1u], 1.0);

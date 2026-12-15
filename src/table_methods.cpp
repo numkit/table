@@ -13,6 +13,8 @@
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/object.hpp>
+#include <numkit/value/cell_ops.hpp>
+#include <numkit/value/string_ops.hpp>
 
 namespace numkit::table {
 
@@ -161,12 +163,12 @@ void methodRmmissing(Value &self, keel::ArrayRef<Value> args, keel::usize nargou
         }
         if (col.isString()) {
             for (keel::usize cc = 0u; cc < nc; ++cc)
-                if (col.stringElem(r + cc * nr).empty()) return true;
+                if (strings::elem(col, r + cc * nr).empty()) return true;
             return false;
         }
         if (col.isCell()) {
             for (keel::usize cc = 0u; cc < nc; ++cc) {
-                const Value &el = col.cellAt(r + cc * nr);
+                const Value &el = cells::at(col, r + cc * nr);
                 if (el.isEmpty() || (el.isText() && el.toString().empty())
                     || (el.isNumeric() && el.isScalar() && keel::is_nan(el.toScalar())))
                     return true;
@@ -203,7 +205,7 @@ void methodIsmissing(Value &self, keel::ArrayRef<Value>, keel::usize,
             for (keel::usize i = 0u; i < nr; ++i) {
                 bool miss = false;
                 if (col.isNumeric() && i < cv.size()) miss = keel::is_nan(cv[i]);
-                else if (col.isString() && i < col.numel()) miss = col.stringElem(i).empty();
+                else if (col.isString() && i < col.numel()) miss = strings::elem(col, i).empty();
                 dst[i + j * nr] = miss ? 1u : 0u;
             }
         }

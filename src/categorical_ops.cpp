@@ -13,6 +13,8 @@
 #include <numkit/value/error.hpp>
 #include <numkit/value/datatypes.hpp>
 #include <numkit/value/object.hpp>
+#include <numkit/value/cell_ops.hpp>
+#include <numkit/value/string_ops.hpp>
 
 namespace numkit::table {
 
@@ -80,17 +82,17 @@ Value categories(const Value &c, keel::ArrayRef<Value> opts, keel::Allocator *mr
         throw Error("categories: OutputType must be 'cell' or 'string'",
                     0, 0, "categories", "", "numkit:categories:badOutputType");
     if (!s || s->categories.empty())
-        return asString ? Value::stringArray(0u, 0u, mr) : Value::cell(0u, 0u, mr);
+        return asString ? strings::array(0u, 0u, mr) : cells::create(0u, 0u, mr);
     const keel::usize m = s->categories.size();
     if (asString) {
-        Value out = Value::stringArray(m, 1u, mr);
+        Value out = strings::array(m, 1u, mr);
         for (keel::usize i = 0u; i < m; ++i)
-            out.stringElemSet(i, s->categories[i]);
+            strings::elemSet(out, i, s->categories[i]);
         return out;
     }
-    Value out = Value::cell(m, 1u, mr);
+    Value out = cells::create(m, 1u, mr);
     for (keel::usize i = 0u; i < m; ++i)
-        out.cellAt(i) = Value::fromString(s->categories[i], mr);
+        cells::atMut(out, i) = Value::fromString(s->categories[i], mr);
     return out;
 }
 
@@ -107,23 +109,23 @@ Value iscategory(const Value &c, const Value &catnames, keel::Allocator *mr)
     };
     if (catnames.isString()) {
         if (catnames.numel() == 1u) {
-            const bool hit = !catnames.stringIsMissing(0u) && hasName(catnames.stringElemRef(0u));
+            const bool hit = !strings::isMissing(catnames, 0u) && hasName(strings::elemRef(catnames, 0u));
             return Value::logicalScalar(hit, mr);
         }
         Value out = Value::forDimsUninit(catnames.dims(), ValueType::LOGICAL, mr);
         keel::u8 *dst = out.logicalDataMut();
         for (keel::usize i = 0u; i < catnames.numel(); ++i)
-            dst[i] = (!catnames.stringIsMissing(i) && hasName(catnames.stringElemRef(i))) ? 1u : 0u;
+            dst[i] = (!strings::isMissing(catnames, i) && hasName(strings::elemRef(catnames, i))) ? 1u : 0u;
         return out;
     }
     if (catnames.isCell()) {
         Value out = Value::forDimsUninit(catnames.dims(), ValueType::LOGICAL, mr);
         keel::u8 *dst = out.logicalDataMut();
         for (keel::usize i = 0u; i < catnames.numel(); ++i) {
-            const Value &el = catnames.cellAt(i);
+            const Value &el = cells::at(catnames, i);
             if (!el.isText())
                 throw Error("iscategory: cell elements must be text", 0, 0, "iscategory", "", "numkit:iscategory:badNames");
-            const bool miss = el.isString() && el.stringIsMissing(0u);
+            const bool miss = el.isString() && strings::isMissing(el, 0u);
             dst[i] = (!miss && hasName(el.asStringRef())) ? 1u : 0u;
         }
         return out;
@@ -432,7 +434,7 @@ void collectIndicatorTexts(const Value &ind, keel::Array<keel::String> &out, kee
 {
     if (ind.isString()) {
         for (keel::usize i = 0u; i < ind.numel(); ++i)
-            if (!ind.stringIsMissing(i)) out.push_back(ind.stringElem(i).clone(alloc));
+            if (!strings::isMissing(ind, i)) out.push_back(strings::elem(ind, i).clone(alloc));
         return;
     }
     if (ind.isChar()) {
@@ -451,7 +453,7 @@ void collectIndicatorTexts(const Value &ind, keel::Array<keel::String> &out, kee
         return;
     }
     if (ind.isCell()) {
-        for (keel::usize i = 0u; i < ind.numel(); ++i) collectIndicatorTexts(ind.cellAt(i), out, alloc);
+        for (keel::usize i = 0u; i < ind.numel(); ++i) collectIndicatorTexts(cells::at(ind, i), out, alloc);
         return;
     }
     if (ind.isObject() && objects::classNameRef(ind) == "categorical") {
@@ -494,7 +496,7 @@ Value catTabulate(const Value &self, keel::Allocator *mr)
         throw Error("tabulate: categorical input must be a vector", 0, 0, "tabulate", "", "numkit:tabulate:notVector");
     keel::Arc<CatSchema> schema = catSchemaArc(self);
     const keel::usize k = schema ? schema->categories.size() : 0u;
-    if (k == 0u) return Value::cell(0u, 3u, mr);
+    if (k == 0u) return cells::create(0u, 3u, mr);
     keel::Allocator *alloc = effAlloc(mr);
     keel::Array<keel::usize> cnt(k, keel::usize{0u}, alloc);
     keel::usize totalDefined = 0u;
@@ -502,7 +504,7 @@ Value catTabulate(const Value &self, keel::Allocator *mr)
         const auto *el = catElem(self, i);
         if (el && el->code >= 1u && el->code <= k) { ++cnt[el->code - 1u]; ++totalDefined; }
     }
-    return cellFromGrid(k, 3u, mr, [&](keel::usize r, keel::usize c) {
+    return cells::fromGrid(k, 3u, mr, [&](keel::usize r, keel::usize c) {
         if (c == 0u) return Value::fromString(schema->categories[r], mr);
         if (c == 1u) return Value::scalar(keel::as<keel::f64>(cnt[r]), mr);
         return Value::scalar(totalDefined > 0u ? (keel::as<keel::f64>(cnt[r]) * 100.0 / keel::as<keel::f64>(totalDefined)) : 0.0, mr);

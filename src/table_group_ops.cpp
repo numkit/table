@@ -337,14 +337,14 @@ void methodStandardizeMissing(Value &self, keel::ArrayRef<Value> args, keel::usi
         keel::Array<keel::f64> numVals(alloc);
         keel::Array<keel::String> strVals(alloc);
         for (keel::usize i = 0u; i < ind.numel(); ++i) {
-            const Value &elem = ind.cellAt(i);
+            const Value &elem = numkit::cells::at(ind, i);
             if (elem.isNumeric() || elem.isLogical()) {
                 keel::ArenaTemp sc = keel::get_scratch(alloc);
                 for (keel::f64 v : elem.viewDouble(sc)) numVals.push_back(v);
             } else if (elem.isText()) {
                 if (elem.isString()) {
                     for (keel::usize k = 0u; k < elem.numel(); ++k)
-                        if (!elem.stringIsMissing(k)) strVals.push_back(elem.stringElem(k).clone(alloc));
+                        if (!numkit::strings::isMissing(elem, k)) strVals.push_back(numkit::strings::elem(elem, k).clone(alloc));
                 } else {
                     strVals.push_back(elem.toString().clone(alloc));
                 }
@@ -353,8 +353,8 @@ void methodStandardizeMissing(Value &self, keel::ArrayRef<Value> args, keel::usi
         Value numInd, strInd;
         if (!numVals.empty()) numInd = fromRow(numVals.as_ref(), mr);
         if (!strVals.empty()) {
-            strInd = Value::stringArray(1u, strVals.size(), mr);
-            for (keel::usize k = 0u; k < strVals.size(); ++k) strInd.stringElemSet(k, strVals[k].as_ref());
+            strInd = numkit::strings::array(1u, strVals.size(), mr);
+            for (keel::usize k = 0u; k < strVals.size(); ++k) numkit::strings::elemSet(strInd, k, strVals[k].as_ref());
         }
         for (keel::usize c : dataCols) {
             Value &col = res->cols[c];
