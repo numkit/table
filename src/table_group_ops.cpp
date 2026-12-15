@@ -87,7 +87,7 @@ TableGroups buildTableGroups(const TablePayload *p,
     TableGroups tg(alloc);
     if (includeEmpty && groupCols.size() == 1u && p->cols[groupCols[0]].isLogical()) {
         const Value &col = p->cols[groupCols[0]];
-        const keel::u8 *ld = col.logicalData();
+        const keel::u8 *ld = col.logicalSpan().data();
         keel::Array<keel::usize> fRows(alloc), tRows(alloc);
         for (keel::usize r = 0u; r < p->nrows; ++r) {
             if (ld && r < col.numel() && ld[r] != 0u) tRows.push_back(r);
@@ -96,8 +96,8 @@ TableGroups buildTableGroups(const TablePayload *p,
         tg.members.push_back(keel::move(fRows));
         tg.members.push_back(keel::move(tRows));
         Value lc = Value::matrix(2u, 1u, ValueType::LOGICAL, mr);
-        lc.logicalDataMut()[0] = 0u;
-        lc.logicalDataMut()[1] = 1u;
+        lc.logicalSpanMut().data()[0] = 0u;
+        lc.logicalSpanMut().data()[1] = 1u;
         tg.groupKeyCols.push_back(keel::move(lc));
         tg.ng = 2u;
         return tg;
@@ -340,7 +340,7 @@ void methodStandardizeMissing(Value &self, keel::ArrayRef<Value> args, keel::usi
             const Value &elem = numkit::cells::at(ind, i);
             if (elem.isNumeric() || elem.isLogical()) {
                 keel::ArenaTemp sc = keel::get_scratch(alloc);
-                for (keel::f64 v : elem.viewDouble(sc)) numVals.push_back(v);
+                for (keel::f64 v : numkit::coerce::viewDouble(elem, sc)) numVals.push_back(v);
             } else if (elem.isText()) {
                 if (elem.isString()) {
                     for (keel::usize k = 0u; k < elem.numel(); ++k)
@@ -404,8 +404,8 @@ void methodGroupcounts(Value &self, keel::ArrayRef<Value> args, keel::usize,
     const keel::f64 pctScale = (p->nrows > 0u) ? (100.0 / keel::as<keel::f64>(p->nrows)) : 0.0;
     for (keel::usize g = 0u; g < tg.ng; ++g) {
         const keel::f64 cnt = keel::as<keel::f64>(tg.members[g].size());
-        gcCol.doubleDataMut()[g] = cnt;
-        pctCol.doubleDataMut()[g] = cnt * pctScale;
+        gcCol.dataMut<keel::f64>()[g] = cnt;
+        pctCol.dataMut<keel::f64>()[g] = cnt * pctScale;
     }
     res->varNames.push_back(keel::String::from("GroupCount", alloc));
     res->cols.push_back(keel::move(gcCol));
@@ -470,7 +470,7 @@ void methodGroupsummary(Value &self, keel::ArrayRef<Value> args, keel::usize,
         res->cols.push_back(keel::move(tg.groupKeyCols[k]));
     }
     Value gcCol = Value::matrix(tg.ng, 1u, ValueType::DOUBLE, mr);
-    for (keel::usize g = 0u; g < tg.ng; ++g) gcCol.doubleDataMut()[g] = keel::as<keel::f64>(tg.members[g].size());
+    for (keel::usize g = 0u; g < tg.ng; ++g) gcCol.dataMut<keel::f64>()[g] = keel::as<keel::f64>(tg.members[g].size());
     res->varNames.push_back(keel::String::from("GroupCount", alloc));
     res->cols.push_back(keel::move(gcCol));
 
@@ -481,7 +481,7 @@ void methodGroupsummary(Value &self, keel::ArrayRef<Value> args, keel::usize,
             for (keel::usize g = 0u; g < tg.ng; ++g) {
                 Value sub = sliceColumnRows(p->cols[dc], tg.members[g].as_ref(), mr);
                 Value r = ctx.engine->callFunctionHandle(handleMethod, keel::ArrayRef<Value>(&sub, 1u));
-                statCol.doubleDataMut()[g] = r.toScalar();
+                statCol.dataMut<keel::f64>()[g] = r.toScalar();
             }
             res->varNames.push_back(keel::format_alloc(alloc, "fun_{}", p->varNames[dc]));
             res->cols.push_back(keel::move(statCol));
@@ -492,14 +492,14 @@ void methodGroupsummary(Value &self, keel::ArrayRef<Value> args, keel::usize,
                 const Value &col = p->cols[dc];
                 keel::ArenaTemp scratch = keel::get_scratch(mr);
                 const bool isNum = col.isNumeric() || col.isLogical();
-                const auto cv = isNum ? col.viewDouble(scratch) : keel::ArrayRef<keel::f64>{};
+                const auto cv = isNum ? numkit::coerce::viewDouble(col, scratch) : keel::ArrayRef<keel::f64>{};
                 Value statCol = Value::matrix(tg.ng, 1u, ValueType::DOUBLE, mr);
                 for (keel::usize g = 0u; g < tg.ng; ++g) {
                     const auto &rows = tg.members[g];
                     keel::Array<keel::f64> vals(alloc);
                     for (keel::usize r : rows)
                         if (isNum && r < cv.size() && !keel::is_nan(cv[r])) vals.push_back(cv[r]);
-                    statCol.doubleDataMut()[g] = computeSummaryScalar(m.as_ref(), vals.as_ref(), rows.size(), alloc);
+                    statCol.dataMut<keel::f64>()[g] = computeSummaryScalar(m.as_ref(), vals.as_ref(), rows.size(), alloc);
                 }
                 res->varNames.push_back(keel::format_alloc(alloc, "{}_{}", m, p->varNames[dc]));
                 res->cols.push_back(keel::move(statCol));
@@ -542,7 +542,7 @@ void methodGroupfilter(Value &self, keel::ArrayRef<Value> args, keel::usize,
         if (r.isScalar()) {
             if (r.toBool()) keptRows.append(rows.as_ref());
         } else if (r.numel() == rows.size()) {
-            const keel::u8 *ld = r.logicalData();
+            const keel::u8 *ld = r.logicalSpan().data();
             for (keel::usize j = 0u; j < rows.size(); ++j)
                 if (ld[j] != 0u) keptRows.push_back(rows[j]);
         } else {
@@ -599,7 +599,7 @@ void methodGrouptransform(Value &self, keel::ArrayRef<Value> args, keel::usize,
     auto res = p->cloneTable(alloc);
     for (keel::usize dc : dataCols) {
         Value outCol = Value::matrix(p->nrows, 1u, ValueType::DOUBLE, mr);
-        keel::f64 *dst = outCol.doubleDataMut();
+        keel::f64 *dst = outCol.dataMut<keel::f64>();
         if (mArg.isFuncHandle()) {
             for (keel::usize g = 0u; g < tg.ng; ++g) {
                 const auto &rows = tg.members[g];
@@ -607,7 +607,7 @@ void methodGrouptransform(Value &self, keel::ArrayRef<Value> args, keel::usize,
                 Value r = ctx.engine->callFunctionHandle(mArg, keel::ArrayRef<Value>(&sub, 1u));
                 if (r.numel() == rows.size()) {
                     keel::ArenaTemp sc = keel::get_scratch(mr);
-                    const auto rv = r.viewDouble(sc);
+                    const auto rv = numkit::coerce::viewDouble(r, sc);
                     for (keel::usize j = 0u; j < rows.size(); ++j) dst[rows[j]] = rv[j];
                 } else if (r.isScalar()) {
                     const keel::f64 v = r.toScalar();
@@ -619,7 +619,7 @@ void methodGrouptransform(Value &self, keel::ArrayRef<Value> args, keel::usize,
             }
         } else {
             keel::ArenaTemp sc = keel::get_scratch(mr);
-            const auto src = p->cols[dc].viewDouble(sc);
+            const auto src = numkit::coerce::viewDouble(p->cols[dc], sc);
             for (keel::usize g = 0u; g < tg.ng; ++g)
                 transformGroupSlice(methodName.as_ref(), tg.members[g].as_ref(), src, dst, alloc);
         }

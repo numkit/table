@@ -85,9 +85,9 @@ Value retime(const Value &tt, const Value &newTimeBasisVal, const Value &methodV
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     for (keel::usize j = 0u; j < p->width(); ++j) {
         const Value &col = p->cols[j];
-        const auto cv = col.isNumeric() ? col.viewDouble(scratch) : keel::ArrayRef<keel::f64>{};
+        const auto cv = col.isNumeric() ? coerce::viewDouble(col, scratch) : keel::ArrayRef<keel::f64>{};
         Value outCol = Value::matrix(nb, 1u, ValueType::DOUBLE, mr);
-        keel::f64 *dst = outCol.doubleDataMut();
+        keel::f64 *dst = outCol.dataMut<keel::f64>();
         for (keel::usize g = 0u; g < nb; ++g) {
             keel::Array<keel::f64> vals(alloc);
             for (keel::usize r : buckets[g].rows) {
@@ -203,9 +203,9 @@ Value synchronize(const Value &tt1, keel::ArrayRef<Value> opts, keel::Allocator 
             if (res->findVar(vn) >= 0) vn.append("_2");
             res->varNames.push_back(keel::move(vn));
             const Value &src = tp->cols[j];
-            const auto srcV = src.isNumeric() ? src.viewDouble(scratch) : keel::ArrayRef<keel::f64>{};
+            const auto srcV = src.isNumeric() ? coerce::viewDouble(src, scratch) : keel::ArrayRef<keel::f64>{};
             Value col = Value::matrix(nr, 1u, ValueType::DOUBLE, mr);
-            keel::f64 *dst = col.doubleDataMut();
+            keel::f64 *dst = col.dataMut<keel::f64>();
             for (keel::usize i = 0u; i < nr; ++i)
                 dst[i] = (rowMap[i] >= 0 && src.isNumeric()) ? srcV[keel::as<keel::usize>(rowMap[i])] : keel::kNaN;
             res->cols.push_back(keel::move(col));

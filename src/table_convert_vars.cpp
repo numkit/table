@@ -44,12 +44,12 @@ Value packUniformColumn(keel::FunctionRef<const Value &(keel::usize)> getter,
     }
     if (allDouble) {
         Value col = Value::matrix(nr, 1u, ValueType::DOUBLE, mr);
-        for (keel::usize i = 0u; i < nr; ++i) col.doubleDataMut()[i] = getter(i).toScalar();
+        for (keel::usize i = 0u; i < nr; ++i) col.dataMut<keel::f64>()[i] = getter(i).toScalar();
         return col;
     }
     if (allLogical) {
         Value col = Value::matrix(nr, 1u, ValueType::LOGICAL, mr);
-        for (keel::usize i = 0u; i < nr; ++i) col.logicalDataMut()[i] = getter(i).toBool() ? 1u : 0u;
+        for (keel::usize i = 0u; i < nr; ++i) col.logicalSpanMut().data()[i] = getter(i).toBool() ? 1u : 0u;
         return col;
     }
     if (allString) {

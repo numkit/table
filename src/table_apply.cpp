@@ -45,7 +45,7 @@ Value packCellAsFormat(const keel::Array<Value> &elems,
             throw Error("Output values must be scalars when OutputFormat is 'uniform'",
                         0, 0, "table", "", "numkit:table:nonScalarOutput");
         Value v = Value::matrix(n, 1u, ValueType::DOUBLE, mr);
-        for (keel::usize i = 0u; i < n; ++i) v.doubleDataMut()[i] = elems[i].toScalar();
+        for (keel::usize i = 0u; i < n; ++i) v.dataMut<keel::f64>()[i] = elems[i].toScalar();
         return v;
     }
     auto res = keel::make_arc_in<TablePayload>(alloc, alloc);
@@ -55,7 +55,7 @@ Value packCellAsFormat(const keel::Array<Value> &elems,
         allScalar &= (e.isScalar() && (e.isNumeric() || e.isLogical()));
     if (allScalar) {
         Value col = Value::matrix(n, 1u, ValueType::DOUBLE, mr);
-        for (keel::usize i = 0u; i < n; ++i) col.doubleDataMut()[i] = elems[i].toScalar();
+        for (keel::usize i = 0u; i < n; ++i) col.dataMut<keel::f64>()[i] = elems[i].toScalar();
         res->cols.push_back(keel::move(col));
     } else {
         Value col = cells::create(n, 1u, mr);
@@ -116,7 +116,7 @@ Value varfun(const Value &func, const Value &t, keel::ArrayRef<Value> opts,
         }
         if (outFmt.equals_ignore_ascii_case("uniform")) {
             Value v = Value::matrix(1u, results.size(), ValueType::DOUBLE, mr);
-            for (keel::usize k = 0u; k < results.size(); ++k) v.doubleDataMut()[k] = results[k].toScalar();
+            for (keel::usize k = 0u; k < results.size(); ++k) v.dataMut<keel::f64>()[k] = results[k].toScalar();
             return v;
         }
         auto res = keel::make_arc_in<TablePayload>(alloc, alloc);
@@ -157,7 +157,7 @@ Value varfun(const Value &func, const Value &t, keel::ArrayRef<Value> opts,
         res->cols.push_back(detail::sliceColumnRows(p->cols[gc], repRows.as_ref(), mr));
     }
     Value gcCol = Value::matrix(ng, 1u, ValueType::DOUBLE, mr);
-    for (keel::usize g = 0u; g < ng; ++g) gcCol.doubleDataMut()[g] = keel::as<keel::f64>(groups[g].size());
+    for (keel::usize g = 0u; g < ng; ++g) gcCol.dataMut<keel::f64>()[g] = keel::as<keel::f64>(groups[g].size());
     res->varNames.push_back(keel::String::from("GroupCount", alloc));
     res->cols.push_back(keel::move(gcCol));
 

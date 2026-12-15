@@ -155,24 +155,24 @@ Value extractBraceArray(const TablePayload *p,
     }
     if (allLogical) {
         Value out = Value::matrix(nr, totalCols, ValueType::LOGICAL, mr);
-        keel::u8 *dst = out.logicalDataMut();
+        keel::u8 *dst = out.logicalSpanMut().data();
         keel::usize colOff = 0u;
         for (const auto &s : sliced) {
             const keel::usize sc = s.dims().cols();
             for (keel::usize j = 0u; j < sc; ++j)
                 for (keel::usize i = 0u; i < nr; ++i)
-                    dst[i + (colOff + j) * nr] = s.logicalData()[i + j * nr];
+                    dst[i + (colOff + j) * nr] = s.logicalSpan().data()[i + j * nr];
             colOff += sc;
         }
         return out;
     }
     if (allNumeric) {
         Value out = Value::matrix(nr, totalCols, ValueType::DOUBLE, mr);
-        keel::f64 *dst = out.doubleDataMut();
+        keel::f64 *dst = out.dataMut<keel::f64>();
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         keel::usize colOff = 0u;
         for (const auto &s : sliced) {
-            const auto sv = s.viewDouble(scratch);
+            const auto sv = coerce::viewDouble(s, scratch);
             const keel::usize sc = s.dims().cols();
             for (keel::usize j = 0u; j < sc; ++j)
                 for (keel::usize i = 0u; i < nr; ++i)
@@ -217,7 +217,7 @@ Value makeMissingColumnLike(const Value &col, keel::usize nrows, keel::Allocator
         }
     }
     Value out = Value::matrix(nrows, nc, ValueType::DOUBLE, mr);
-    keel::fill_n(out.doubleDataMut(), nrows * nc, keel::kNaN);
+    keel::fill_n(out.dataMut<keel::f64>(), nrows * nc, keel::kNaN);
     return out;
 }
 
@@ -251,7 +251,7 @@ static Value makeTableSized(keel::ArrayRef<Value> args, keel::Allocator *mr, kee
         throw Error("table: 'Size' must be a 2-element numeric vector [numRows, numVars]",
                     0, 0, "table", "", "numkit:table:invalidSize");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto szD = szVal.viewDouble(scratch);
+    const auto szD = coerce::viewDouble(szVal, scratch);
     const keel::usize nr = keel::as<keel::usize>(keel::max(0.0, keel::round(szD[0])));
     const keel::usize nc = keel::as<keel::usize>(keel::max(0.0, keel::round(szD[1])));
     p->nrows = nr;
@@ -279,7 +279,7 @@ static Value makeTableSized(keel::ArrayRef<Value> args, keel::Allocator *mr, kee
         if (vt.is_one_of_ignore_ascii_case({"double", "doublenan"})) {
             Value col = Value::matrix(nr, 1u, ValueType::DOUBLE, mr);
             if (vt.equals_ignore_ascii_case("doublenan"))
-                keel::fill_n(col.doubleDataMut(), nr, keel::kNaN);
+                keel::fill_n(col.dataMut<keel::f64>(), nr, keel::kNaN);
             p->cols.push_back(keel::move(col));
         } else if (vt.equals_ignore_ascii_case("logical")) {
             p->cols.push_back(Value::matrix(nr, 1u, ValueType::LOGICAL, mr));

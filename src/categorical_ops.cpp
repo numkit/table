@@ -7,6 +7,7 @@
 #include <keel/arena.h>
 #include <keel/format.h>
 #include <keel/math.h>
+#include <keel/array.h>
 
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/dims_args.hpp>
@@ -113,14 +114,14 @@ Value iscategory(const Value &c, const Value &catnames, keel::Allocator *mr)
             return Value::logicalScalar(hit, mr);
         }
         Value out = Value::forDimsUninit(catnames.dims(), ValueType::LOGICAL, mr);
-        keel::u8 *dst = out.logicalDataMut();
+        keel::u8 *dst = out.logicalSpanMut().data();
         for (keel::usize i = 0u; i < catnames.numel(); ++i)
             dst[i] = (!strings::isMissing(catnames, i) && hasName(strings::elemRef(catnames, i))) ? 1u : 0u;
         return out;
     }
     if (catnames.isCell()) {
         Value out = Value::forDimsUninit(catnames.dims(), ValueType::LOGICAL, mr);
-        keel::u8 *dst = out.logicalDataMut();
+        keel::u8 *dst = out.logicalSpanMut().data();
         for (keel::usize i = 0u; i < catnames.numel(); ++i) {
             const Value &el = cells::at(catnames, i);
             if (!el.isText())
@@ -137,7 +138,7 @@ Value iscategory(const Value &c, const Value &catnames, keel::Allocator *mr)
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         keel::Array<keel::String> names = TablePayload::extractNames(catnames, "iscategory", "catnames", scratch.allocator());
         Value out = Value::matrix(names.size(), 1u, ValueType::LOGICAL, mr);
-        keel::u8 *dst = out.logicalDataMut();
+        keel::u8 *dst = out.logicalSpanMut().data();
         for (keel::usize i = 0u; i < names.size(); ++i)
             dst[i] = hasName(names[i].as_ref()) ? 1u : 0u;
         keel::unused(nc);
@@ -443,7 +444,7 @@ void collectIndicatorTexts(const Value &ind, keel::Array<keel::String> &out, kee
             return;
         }
         const keel::usize nr = ind.dims().rows(), nc = ind.dims().cols();
-        const char *cd = ind.charData();
+        const char *cd = ind.data<char>();
         for (keel::usize r = 0u; r < nr; ++r) {
             keel::String s(alloc);
             for (keel::usize c = 0u; c < nc; ++c) s.push_back(cd[r + c * nr]);
@@ -477,7 +478,7 @@ Value catDummyvar(const Value &self, keel::Allocator *mr)
     const keel::usize n = self.numel(), k = schema ? schema->categories.size() : 0u;
     Value out = Value::matrix(n, k, ValueType::DOUBLE, mr);
     if (k == 0u) return out;
-    keel::f64 *dst = out.doubleDataMut();
+    keel::f64 *dst = out.dataMut<keel::f64>();
     for (keel::usize i = 0u; i < n; ++i) {
         const auto *el = catElem(self, i);
         const keel::u32 code = el ? el->code : 0u;
@@ -548,7 +549,7 @@ void catRmmissing(const Value &self, keel::ArrayRef<Value> args, keel::usize nar
         const keel::usize n = self.numel();
         keel::Array<keel::u32> kept(alloc);
         Value tf = Value::forDims(self.dims(), ValueType::LOGICAL, mr);
-        keel::u8 *tfd = tf.logicalDataMut();
+        keel::u8 *tfd = tf.logicalSpanMut().data();
         for (keel::usize i = 0u; i < n; ++i) {
             const bool miss = isMissAt(i);
             tfd[i] = miss ? keel::u8{1} : keel::u8{0};
@@ -562,7 +563,7 @@ void catRmmissing(const Value &self, keel::ArrayRef<Value> args, keel::usize nar
     keel::Array<keel::usize> keepIdx(alloc);
     const keel::usize major = (dim == 1) ? r : c, minor = (dim == 1) ? c : r;
     Value tf = (dim == 1) ? Value::matrix(r, 1u, ValueType::LOGICAL, mr) : Value::matrix(1u, c, ValueType::LOGICAL, mr);
-    keel::u8 *tfd = tf.logicalDataMut();
+    keel::u8 *tfd = tf.logicalSpanMut().data();
     for (keel::usize a = 0u; a < major; ++a) {
         keel::usize mCnt = 0u;
         for (keel::usize b = 0u; b < minor; ++b)

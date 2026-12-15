@@ -42,7 +42,7 @@ keel::String formatTableCell(const Value &col, keel::usize row)
         keel::String s;
         s.reserve(nc + 2u);
         s.push_back('\'');
-        const char *cd = col.charData();
+        const char *cd = col.data<char>();
         for (keel::usize j = 0u; j < nc; ++j)
             s.push_back(cd[row + j * nr]);
         s.push_back('\'');
@@ -50,17 +50,17 @@ keel::String formatTableCell(const Value &col, keel::usize row)
     }
     if (col.isLogical()) {
         if (nc == 1u)
-            return keel::String::from(col.logicalData()[row] ? "true" : "false");
+            return keel::String::from(col.logicalSpan().data()[row] ? "true" : "false");
         keel::String os;
         for (keel::usize j = 0u; j < nc; ++j) {
             if (j > 0u) os.append("  ");
-            os.append(col.logicalData()[row + j * nr] ? "true" : "false");
+            os.append(col.logicalSpan().data()[row + j * nr] ? "true" : "false");
         }
         return os;
     }
     if (col.isNumeric()) {
         keel::ArenaTemp scratch = keel::get_scratch();
-        const auto cv = col.viewDouble(scratch);
+        const auto cv = numkit::coerce::viewDouble(col, scratch);
         keel::String os;
         for (keel::usize j = 0u; j < nc; ++j) {
             if (j > 0u) os.append("  ");
@@ -83,7 +83,7 @@ keel::i32 compareColumnRows(const Value &col, keel::usize r1, keel::usize r2)
 {
     if (col.isNumeric() || col.isLogical()) {
         keel::ArenaTemp scratch = keel::get_scratch();
-        const auto cv = col.viewDouble(scratch);
+        const auto cv = numkit::coerce::viewDouble(col, scratch);
         const keel::f64 a = cv[r1];
         const keel::f64 b = cv[r2];
         if (keel::is_nan(a) && keel::is_nan(b)) return 0;

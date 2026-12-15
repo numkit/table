@@ -11,6 +11,7 @@
 #include <numkit/value/object.hpp>
 #include <numkit/value/cell_ops.hpp>
 #include <numkit/value/string_ops.hpp>
+#include <numkit/value/coercions.hpp>
 
 #include <keel/array.h>
 #include <keel/memory.h>
@@ -28,7 +29,7 @@ Value makeColVec(std::initializer_list<keel::f64> vals)
     Value v = Value::matrix(vals.size(), 1u);
     keel::usize i = 0u;
     for (keel::f64 x : vals)
-        v.doubleDataMut()[i++] = x;
+        v.dataMut<keel::f64>()[i++] = x;
     return v;
 }
 
@@ -67,7 +68,7 @@ void fnDoubleSum(keel::ArrayRef<Value> args, keel::usize,
     keel::f64 s = 0.0;
     if (!args.empty() && args[0].isNumeric()) {
         keel::ArenaTemp scratch = keel::get_scratch();
-        const auto v = args[0].viewDouble(scratch);
+        const auto v = numkit::coerce::viewDouble(args[0], scratch);
         for (keel::f64 x : v)
             s += x;
     }
@@ -98,16 +99,16 @@ TEST(TableCppApiTest, ConstructPredicatesAndConversions)
     EXPECT_DOUBLE_EQ(tbl::width(t).toScalar(), 2.0);
 
     Value mat = Value::matrix(2u, 2u);
-    mat.doubleDataMut()[0] = 1.0;
-    mat.doubleDataMut()[1] = 2.0;
-    mat.doubleDataMut()[2] = 3.0;
-    mat.doubleDataMut()[3] = 4.0;
+    mat.dataMut<keel::f64>()[0] = 1.0;
+    mat.dataMut<keel::f64>()[1] = 2.0;
+    mat.dataMut<keel::f64>()[2] = 3.0;
+    mat.dataMut<keel::f64>()[3] = 4.0;
     Value opts[2] = {Value::fromString("VariableNames"), makeCellNames({"A", "B"})};
     const Value ta = tbl::array2table(mat, keel::ArrayRef<Value>(opts, 2u));
     const Value back = tbl::table2array(ta);
     EXPECT_EQ(back.dims().rows(), 2u);
     EXPECT_EQ(back.dims().cols(), 2u);
-    EXPECT_DOUBLE_EQ(back.doubleData()[3], 4.0);
+    EXPECT_DOUBLE_EQ(back.data<keel::f64>()[3], 4.0);
 
     const Value cell = tbl::table2cell(t);
     EXPECT_EQ(cell.dims().rows(), 3u);
@@ -142,7 +143,7 @@ TEST(TableCppApiTest, VarManipulationsAndSortHeadTail)
     EXPECT_DOUBLE_EQ(tbl::width(t5).toScalar(), 2.0);
 
     const auto [sorted, idx] = tbl::sortrows<2u>(t, {});
-    EXPECT_DOUBLE_EQ(idx.doubleData()[0], 1.0);
+    EXPECT_DOUBLE_EQ(idx.data<keel::f64>()[0], 1.0);
     const Value h = tbl::head(t, Value::scalar(2.0));
     EXPECT_DOUBLE_EQ(tbl::height(h).toScalar(), 2.0);
     const Value tl = tbl::tail(t, Value::scalar(1.0));
@@ -150,7 +151,7 @@ TEST(TableCppApiTest, VarManipulationsAndSortHeadTail)
 
     const auto [top, topIdx] = tbl::topkrows<2u>(t, Value::scalar(2.0));
     EXPECT_DOUBLE_EQ(tbl::height(top).toScalar(), 2.0);
-    EXPECT_DOUBLE_EQ(topIdx.doubleData()[0], 3.0);
+    EXPECT_DOUBLE_EQ(topIdx.data<keel::f64>()[0], 3.0);
 }
 
 TEST(TableCppApiTest, JoinsStackUnstackAndCategorical)
@@ -164,14 +165,14 @@ TEST(TableCppApiTest, JoinsStackUnstackAndCategorical)
 
     const auto [ij, ia, ib] = tbl::innerjoin<3u>(L, R);
     EXPECT_DOUBLE_EQ(tbl::height(ij).toScalar(), 2.0);
-    EXPECT_DOUBLE_EQ(ia.doubleData()[0], 2.0);
-    EXPECT_DOUBLE_EQ(ib.doubleData()[0], 1.0);
+    EXPECT_DOUBLE_EQ(ia.data<keel::f64>()[0], 2.0);
+    EXPECT_DOUBLE_EQ(ib.data<keel::f64>()[0], 1.0);
 
     Value ojOpts[2] = {Value::fromString("MergeKeys"), Value::logicalScalar(true)};
     const auto [oj, oia, oib] = tbl::outerjoin<3u>(L, R, keel::ArrayRef<Value>(ojOpts, 2u));
     EXPECT_DOUBLE_EQ(tbl::height(oj).toScalar(), 4.0);
-    EXPECT_DOUBLE_EQ(oia.doubleData()[3], 0.0);
-    EXPECT_DOUBLE_EQ(oib.doubleData()[0], 0.0);
+    EXPECT_DOUBLE_EQ(oia.data<keel::f64>()[3], 0.0);
+    EXPECT_DOUBLE_EQ(oib.data<keel::f64>()[0], 0.0);
 
     Value wArgs[4] = {makeStrCol({"x", "y"}), makeColVec({1.0, 2.0}), Value::fromString("VariableNames"), makeCellNames({"Key", "A"})};
     const Value W0 = tbl::makeTable(keel::ArrayRef<Value>(wArgs, 4u));
@@ -194,11 +195,11 @@ TEST(TableCppApiTest, JoinsStackUnstackAndCategorical)
     EXPECT_EQ(numkit::cells::at(tbl::categories(cats), 0u).toString(), "low");
     EXPECT_EQ(numkit::cells::at(tbl::categories(cats), 1u).toString(), "high");
     const Value cnt = tbl::countcats(cats);
-    EXPECT_DOUBLE_EQ(cnt.doubleData()[0u], 1.0);
-    EXPECT_DOUBLE_EQ(cnt.doubleData()[1u], 1.0);
+    EXPECT_DOUBLE_EQ(cnt.data<keel::f64>()[0u], 1.0);
+    EXPECT_DOUBLE_EQ(cnt.data<keel::f64>()[1u], 1.0);
     const Value undef = tbl::isundefined(cats);
-    EXPECT_EQ(undef.logicalData()[0u], 0u);
-    EXPECT_EQ(undef.logicalData()[2u], 1u);
+    EXPECT_EQ(undef.logicalSpan().data()[0u], 0u);
+    EXPECT_EQ(undef.logicalSpan().data()[2u], 1u);
 }
 
 TEST(TableCppApiTest, LitePluginContextIndexingAndVarfunRowfun)
@@ -228,8 +229,8 @@ TEST(TableCppApiTest, LitePluginContextIndexingAndVarfunRowfun)
     Value rfOpts[2] = {Value::fromString("OutputFormat"), Value::fromString("uniform")};
     const Value rf = tbl::rowfun(numkit::fn_handle::create("fnRowAdd"), t, keel::ArrayRef<Value>(rfOpts, 2u), &ctx);
     EXPECT_EQ(rf.dims().rows(), 2u);
-    EXPECT_DOUBLE_EQ(rf.doubleData()[0], 4.0);
-    EXPECT_DOUBLE_EQ(rf.doubleData()[1], 6.0);
+    EXPECT_DOUBLE_EQ(rf.data<keel::f64>()[0], 4.0);
+    EXPECT_DOUBLE_EQ(rf.data<keel::f64>()[1], 6.0);
 
     const Value mv = tbl::mergevars(t, makeCellNames({"X", "Y"}));
     EXPECT_DOUBLE_EQ(tbl::width(mv).toScalar(), 1.0);

@@ -3,6 +3,7 @@
 // Internal shared helpers and registration entrypoints for numkit::table.
 #pragma once
 
+#include <keel/arena.h>
 #include <keel/array.h>
 #include <keel/core.h>
 #include <keel/ref.h>
@@ -11,6 +12,7 @@
 
 #include <numkit/sys/plugin.hpp>
 #include <numkit/table.hpp>
+#include <numkit/value/coercions.hpp>
 #include <numkit/value/object.hpp>
 #include <numkit/value/table_payload.hpp>
 #include <numkit/value/value.hpp>

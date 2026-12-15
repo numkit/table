@@ -15,6 +15,7 @@
 #include <numkit/value/object.hpp>
 #include <numkit/value/cell_ops.hpp>
 #include <numkit/value/string_ops.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::table {
 
@@ -101,7 +102,7 @@ Value categoricalToDouble(const Value &c, keel::Allocator *mr)
         return Value::scalar(v, mr);
     }
     Value out = Value::forDimsUninit(c.dims(), ValueType::DOUBLE, mr);
-    keel::f64 *dst = out.doubleDataMut();
+    keel::f64 *dst = out.dataMut<keel::f64>();
     for (keel::usize i = 0u; i < n; ++i) {
         const auto *el = catElem(c, i);
         dst[i] = (el && el->code > 0u && el->code <= m) ? keel::as<keel::f64>(el->code) : keel::kNaN;
@@ -160,7 +161,7 @@ void extractCatInputs(const Value &a,
         }
         const keel::usize nr = a.dims().rows(), nc = a.dims().cols();
         outDims = Dims(nr, 1u);
-        const char *cd = a.charData();
+        const char *cd = a.data<char>();
         items.reserve(nr);
         for (keel::usize r = 0u; r < nr; ++r) {
             keel::String s(alloc);
@@ -203,7 +204,7 @@ void extractCatInputs(const Value &a,
         return;
     }
     if (a.isLogical()) {
-        const keel::u8 *ld = a.logicalData();
+        const keel::u8 *ld = a.logicalSpan().data();
         for (keel::usize i = 0u; i < n; ++i) {
             const keel::f64 d = ld[i] ? 1.0 : 0.0;
             items.push_back(CatRawElem{false, true, d, keel::String::from(ld[i] ? "true" : "false", alloc)});
@@ -212,7 +213,7 @@ void extractCatInputs(const Value &a,
     }
     if (a.isNumeric()) {
         keel::ArenaTemp scratch = keel::get_scratch(alloc);
-        const auto dv = a.viewDouble(scratch);
+        const auto dv = coerce::viewDouble(a, scratch);
         for (keel::usize i = 0u; i < n; ++i) {
             const keel::f64 d = dv[i];
             const bool miss = keel::is_nan(d);
@@ -331,7 +332,7 @@ Value evalCategoricalCompare(keel::i32 cmpMode, const Value &lhs, const Value &r
         if (out.isScalar())
             out = Value::logicalScalar(ok, mr);
         else
-            out.logicalDataMut()[outIdx] = ok ? 1u : 0u;
+            out.logicalSpanMut().data()[outIdx] = ok ? 1u : 0u;
     });
     return out;
 }
@@ -382,7 +383,7 @@ Value isundefined(const Value &c, keel::Allocator *mr)
         return Value::logicalScalar(!el || el->code == 0u, mr);
     }
     Value out = createLike(c, ValueType::LOGICAL, mr);
-    keel::u8 *dst = out.logicalDataMut();
+    keel::u8 *dst = out.logicalSpanMut().data();
     for (keel::usize i = 0u; i < c.numel(); ++i) {
         const auto *el = catElem(c, i);
         dst[i] = (!el || el->code == 0u) ? 1u : 0u;
@@ -406,7 +407,7 @@ Value countcats(const Value &c, const Value &dim, keel::Allocator *mr)
     if (outD.numel() == 0u)
         return Value::forDims(outD, ValueType::DOUBLE, mr);
     Value out = Value::forDims(outD, ValueType::DOUBLE, mr);
-    keel::f64 *dst = out.doubleDataMut();
+    keel::f64 *dst = out.dataMut<keel::f64>();
     keel::usize inStride = 1u, outStride = 1u;
     for (keel::i32 k = 0; k + 1 < targetDim; ++k) {
         inStride *= d.dim(k);

@@ -46,18 +46,18 @@ static Value concatColumnVert(const Value &c1, const Value &c2, keel::Allocator 
     if (c1.isLogical() && c2.isLogical()) {
         Value col = Value::matrix(totR, nc, ValueType::LOGICAL, mr);
         for (keel::usize cc = 0u; cc < nc; ++cc) {
-            for (keel::usize r = 0u; r < nr1; ++r) col.logicalDataMut()[r + cc * totR] = c1.logicalData()[r + cc * nr1];
-            for (keel::usize r = 0u; r < nr2; ++r) col.logicalDataMut()[(nr1 + r) + cc * totR] = c2.logicalData()[r + cc * nr2];
+            for (keel::usize r = 0u; r < nr1; ++r) col.logicalSpanMut().data()[r + cc * totR] = c1.logicalSpan().data()[r + cc * nr1];
+            for (keel::usize r = 0u; r < nr2; ++r) col.logicalSpanMut().data()[(nr1 + r) + cc * totR] = c2.logicalSpan().data()[r + cc * nr2];
         }
         return col;
     }
     Value col = Value::matrix(totR, nc, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto v1 = c1.viewDouble(scratch);
-    const auto v2 = c2.viewDouble(scratch);
+    const auto v1 = numkit::coerce::viewDouble(c1, scratch);
+    const auto v2 = numkit::coerce::viewDouble(c2, scratch);
     for (keel::usize cc = 0u; cc < nc; ++cc) {
-        for (keel::usize r = 0u; r < nr1; ++r) col.doubleDataMut()[r + cc * totR] = v1[r + cc * nr1];
-        for (keel::usize r = 0u; r < nr2; ++r) col.doubleDataMut()[(nr1 + r) + cc * totR] = v2[r + cc * nr2];
+        for (keel::usize r = 0u; r < nr1; ++r) col.dataMut<keel::f64>()[r + cc * totR] = v1[r + cc * nr1];
+        for (keel::usize r = 0u; r < nr2; ++r) col.dataMut<keel::f64>()[(nr1 + r) + cc * totR] = v2[r + cc * nr2];
     }
     return col;
 }
@@ -336,8 +336,8 @@ void initTableIndexingAndOps(BuiltinClass &c)
             return;
         }
         Value sz = Value::matrix(1u, 2u, ValueType::DOUBLE, mr);
-        sz.doubleDataMut()[0] = keel::as<keel::f64>(p->nrows);
-        sz.doubleDataMut()[1] = keel::as<keel::f64>(p->width());
+        sz.dataMut<keel::f64>()[0] = keel::as<keel::f64>(p->nrows);
+        sz.dataMut<keel::f64>()[1] = keel::as<keel::f64>(p->width());
         out[0] = keel::move(sz);
     });
 

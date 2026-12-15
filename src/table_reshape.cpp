@@ -49,18 +49,18 @@ Value makeStackedDataColumn(const TablePayload *p,
     }
     if (allLog) {
         Value out = Value::matrix(totR, 1u, ValueType::LOGICAL, mr);
-        keel::u8 *dst = out.logicalDataMut();
+        keel::u8 *dst = out.logicalSpanMut().data();
         for (keel::usize r = 0u; r < nr; ++r)
             for (keel::usize k = 0u; k < ns; ++k)
-                dst[r * ns + k] = p->cols[stackCols[k]].logicalData()[r];
+                dst[r * ns + k] = p->cols[stackCols[k]].logicalSpan().data()[r];
         return out;
     }
     if (allNum) {
         Value out = Value::matrix(totR, 1u, ValueType::DOUBLE, mr);
-        keel::f64 *dst = out.doubleDataMut();
+        keel::f64 *dst = out.dataMut<keel::f64>();
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         for (keel::usize k = 0u; k < ns; ++k) {
-            const auto cv = p->cols[stackCols[k]].viewDouble(scratch);
+            const auto cv = coerce::viewDouble(p->cols[stackCols[k]], scratch);
             for (keel::usize r = 0u; r < nr; ++r)
                 dst[r * ns + k] = cv[r];
         }
@@ -269,7 +269,7 @@ void stack(const Value &t, const Value &vars, keel::ArrayRef<Value> opts,
     if (outs.size() >= 2u) {
         Value iu = Value::matrix(totR, 1u, ValueType::DOUBLE, mr);
         for (keel::usize i = 0u; i < totR; ++i)
-            iu.doubleDataMut()[i] = keel::as<keel::f64>(srcRows[i] + 1u);
+            iu.dataMut<keel::f64>()[i] = keel::as<keel::f64>(srcRows[i] + 1u);
         outs[1] = keel::move(iu);
     }
 }
@@ -356,7 +356,7 @@ void unstack(const Value &t, const Value &vars, const Value &ivar,
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     for (keel::usize di : dataCols) {
         const Value &src = p->cols[di];
-        const auto sv = (src.isNumeric() || src.isLogical()) ? src.viewDouble(scratch) : keel::ArrayRef<keel::f64>{};
+        const auto sv = (src.isNumeric() || src.isLogical()) ? coerce::viewDouble(src, scratch) : keel::ArrayRef<keel::f64>{};
         for (keel::usize ik = 0u; ik < indKeys.size(); ++ik) {
             keel::String colName = dataCols.size() == 1u
                 ? indKeys[ik].clone(alloc)
@@ -372,7 +372,7 @@ void unstack(const Value &t, const Value &vars, const Value &ivar,
                         ? cells::at(src, r)
                         : detail::sliceColumnRows(src, keel::ArrayRef<keel::usize>(&r, 1u), mr);
                 } else if (!sv.empty()) {
-                    newCol.doubleDataMut()[gr] = sv[r];
+                    newCol.dataMut<keel::f64>()[gr] = sv[r];
                 }
             }
             out->cols.push_back(keel::move(newCol));
@@ -383,7 +383,7 @@ void unstack(const Value &t, const Value &vars, const Value &ivar,
     if (outs.size() >= 2u) {
         Value is = Value::matrix(ng, 1u, ValueType::DOUBLE, mr);
         for (keel::usize g = 0u; g < ng; ++g)
-            is.doubleDataMut()[g] = keel::as<keel::f64>(repRows[g] + 1u);
+            is.dataMut<keel::f64>()[g] = keel::as<keel::f64>(repRows[g] + 1u);
         outs[1] = keel::move(is);
     }
 }

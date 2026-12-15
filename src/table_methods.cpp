@@ -83,7 +83,7 @@ Value buildSortIndex(keel::ArrayRef<keel::usize> ord, keel::Allocator *mr)
 {
     Value idx = Value::matrix(ord.size(), 1u, ValueType::DOUBLE, mr);
     for (keel::usize i = 0u; i < ord.size(); ++i)
-        idx.doubleDataMut()[i] = keel::as<keel::f64>(ord[i] + 1u);
+        idx.dataMut<keel::f64>()[i] = keel::as<keel::f64>(ord[i] + 1u);
     return idx;
 }
 
@@ -98,8 +98,8 @@ void methodSummary(Value &self, keel::ArrayRef<Value>, keel::usize nargout,
         const Value &col = p->cols[j];
         Value vs = structs::create(mr);
         Value sz = Value::matrix(1u, 2u, ValueType::DOUBLE, mr);
-        sz.doubleDataMut()[0] = keel::as<keel::f64>(col.dims().rows());
-        sz.doubleDataMut()[1] = keel::as<keel::f64>(col.dims().cols());
+        sz.dataMut<keel::f64>()[0] = keel::as<keel::f64>(col.dims().rows());
+        sz.dataMut<keel::f64>()[1] = keel::as<keel::f64>(col.dims().cols());
         structs::fieldMut(vs, "Size") = keel::move(sz);
         structs::fieldMut(vs, "Type") = col.isObject()
                          ? Value::fromString(objects::classNameRef(col), mr)
@@ -109,7 +109,7 @@ void methodSummary(Value &self, keel::ArrayRef<Value>, keel::usize nargout,
             keel::Array<keel::f64> vals(alloc);
             vals.reserve(col.numel());
             keel::ArenaTemp scratch = keel::get_scratch(mr);
-            const auto cv = col.viewDouble(scratch);
+            const auto cv = coerce::viewDouble(col, scratch);
             for (keel::usize i = 0u; i < col.numel(); ++i) {
                 const keel::f64 d = cv[i];
                 if (!keel::is_nan(d)) {
@@ -156,7 +156,7 @@ void methodRmmissing(Value &self, keel::ArrayRef<Value> args, keel::usize nargou
         if (r >= nr || nc == 0u) return false;
         if (col.isNumeric()) {
             keel::ArenaTemp scratch = keel::get_scratch(mr);
-            const auto cv = col.viewDouble(scratch);
+            const auto cv = coerce::viewDouble(col, scratch);
             for (keel::usize cc = 0u; cc < nc; ++cc)
                 if (keel::is_nan(cv[r + cc * nr])) return true;
             return false;
@@ -183,7 +183,7 @@ void methodRmmissing(Value &self, keel::ArrayRef<Value> args, keel::usize nargou
         keel::usize nMiss = 0u;
         for (keel::usize ci : checkCols)
             if (ci < p->cols.size() && isCellMissing(p->cols[ci], r)) ++nMiss;
-        tfRemoved.logicalDataMut()[r] = (nMiss >= minNumMissing) ? 1u : 0u;
+        tfRemoved.logicalSpanMut().data()[r] = (nMiss >= minNumMissing) ? 1u : 0u;
         if (nMiss < minNumMissing) keepRows.push_back(r);
     }
     out[0] = makeTableValue(detail::sliceTableRows(p, keepRows.as_ref(), mr), mr);
@@ -197,11 +197,11 @@ void methodIsmissing(Value &self, keel::ArrayRef<Value>, keel::usize,
     if (const TablePayload *p = detail::tableCst(self)) {
         const keel::usize nr = p->nrows, nc = p->width();
         Value tf = Value::matrix(nr, nc, ValueType::LOGICAL, mr);
-        keel::u8 *dst = tf.logicalDataMut();
+        keel::u8 *dst = tf.logicalSpanMut().data();
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         for (keel::usize j = 0u; j < nc; ++j) {
             const Value &col = p->cols[j];
-            const auto cv = col.isNumeric() ? col.viewDouble(scratch) : keel::ArrayRef<keel::f64>{};
+            const auto cv = col.isNumeric() ? coerce::viewDouble(col, scratch) : keel::ArrayRef<keel::f64>{};
             for (keel::usize i = 0u; i < nr; ++i) {
                 bool miss = false;
                 if (col.isNumeric() && i < cv.size()) miss = keel::is_nan(cv[i]);

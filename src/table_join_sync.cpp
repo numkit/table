@@ -117,7 +117,7 @@ Value buildIndexVec(keel::ArrayRef<keel::isize> matchIdx, keel::Allocator *mr)
 {
     Value v = Value::matrix(matchIdx.size(), 1u, ValueType::DOUBLE, mr);
     for (keel::usize i = 0u; i < matchIdx.size(); ++i)
-        v.doubleDataMut()[i] = matchIdx[i] >= 0 ? keel::as<keel::f64>(matchIdx[i] + 1) : 0.0;
+        v.dataMut<keel::f64>()[i] = matchIdx[i] >= 0 ? keel::as<keel::f64>(matchIdx[i] + 1) : 0.0;
     return v;
 }
 
@@ -166,8 +166,8 @@ Value assembleSparseColumn(const Value &srcCol, keel::ArrayRef<keel::isize> rowM
     }
     if (srcCol.isNumeric() || srcCol.isLogical()) {
         keel::ArenaTemp scratch = keel::get_scratch(mr);
-        const auto sv = srcCol.viewDouble(scratch);
-        keel::f64 *dst = out.doubleDataMut();
+        const auto sv = coerce::viewDouble(srcCol, scratch);
+        keel::f64 *dst = out.dataMut<keel::f64>();
         for (keel::usize cc = 0u; cc < nc; ++cc) {
             for (keel::usize r = 0u; r < nr; ++r) {
                 if (rowMap[r] >= 0) {
@@ -201,8 +201,8 @@ void innerjoin(const Value &left, const Value &right, keel::ArrayRef<Value> opts
         const Value &lc = lp->cols[spec.lKeyCols[k]];
         const Value &rc = rp->cols[spec.rKeyCols[k]];
         if ((lc.isNumeric() || lc.isLogical()) && (rc.isNumeric() || rc.isLogical())) {
-            lNumViews[k] = lc.viewDouble(scratch);
-            rNumViews[k] = rc.viewDouble(scratch);
+            lNumViews[k] = coerce::viewDouble(lc, scratch);
+            rNumViews[k] = coerce::viewDouble(rc, scratch);
         }
     }
 
@@ -239,12 +239,12 @@ void innerjoin(const Value &left, const Value &right, keel::ArrayRef<Value> opts
         outs[0] = makeTableValue(keel::move(res), mr);
     if (outs.size() >= 2u) {
         Value ia = Value::matrix(lMatch.size(), 1u, ValueType::DOUBLE, mr);
-        for (keel::usize i = 0u; i < lMatch.size(); ++i) ia.doubleDataMut()[i] = keel::as<keel::f64>(lMatch[i] + 1u);
+        for (keel::usize i = 0u; i < lMatch.size(); ++i) ia.dataMut<keel::f64>()[i] = keel::as<keel::f64>(lMatch[i] + 1u);
         outs[1] = keel::move(ia);
     }
     if (outs.size() >= 3u) {
         Value ib = Value::matrix(rMatch.size(), 1u, ValueType::DOUBLE, mr);
-        for (keel::usize i = 0u; i < rMatch.size(); ++i) ib.doubleDataMut()[i] = keel::as<keel::f64>(rMatch[i] + 1u);
+        for (keel::usize i = 0u; i < rMatch.size(); ++i) ib.dataMut<keel::f64>()[i] = keel::as<keel::f64>(rMatch[i] + 1u);
         outs[2] = keel::move(ib);
     }
 }
@@ -268,8 +268,8 @@ void join(const Value &left, const Value &right, keel::ArrayRef<Value> opts,
         const Value &lc = lp->cols[spec.lKeyCols[k]];
         const Value &rc = rp->cols[spec.rKeyCols[k]];
         if ((lc.isNumeric() || lc.isLogical()) && (rc.isNumeric() || rc.isLogical())) {
-            lNumViews[k] = lc.viewDouble(scratch);
-            rNumViews[k] = rc.viewDouble(scratch);
+            lNumViews[k] = coerce::viewDouble(lc, scratch);
+            rNumViews[k] = coerce::viewDouble(rc, scratch);
         }
     }
 
@@ -303,7 +303,7 @@ void join(const Value &left, const Value &right, keel::ArrayRef<Value> opts,
         outs[0] = makeTableValue(keel::move(res), mr);
     if (outs.size() >= 2u) {
         Value ib = Value::matrix(rMatch.size(), 1u, ValueType::DOUBLE, mr);
-        for (keel::usize i = 0u; i < rMatch.size(); ++i) ib.doubleDataMut()[i] = keel::as<keel::f64>(rMatch[i] + 1u);
+        for (keel::usize i = 0u; i < rMatch.size(); ++i) ib.dataMut<keel::f64>()[i] = keel::as<keel::f64>(rMatch[i] + 1u);
         outs[1] = keel::move(ib);
     }
 }
@@ -364,8 +364,8 @@ void outerjoinCtx(const Value &left, const Value &right, keel::ArrayRef<Value> o
         const Value &lc = lp->cols[spec.lKeyCols[k]];
         const Value &rc = rp->cols[spec.rKeyCols[k]];
         if ((lc.isNumeric() || lc.isLogical()) && (rc.isNumeric() || rc.isLogical())) {
-            lNumViews[k] = lc.viewDouble(scratch);
-            rNumViews[k] = rc.viewDouble(scratch);
+            lNumViews[k] = coerce::viewDouble(lc, scratch);
+            rNumViews[k] = coerce::viewDouble(rc, scratch);
         }
     }
 
