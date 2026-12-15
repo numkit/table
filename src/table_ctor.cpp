@@ -13,6 +13,7 @@
 #include <numkit/value/error.hpp>
 #include <numkit/value/subscripts.hpp>
 #include <numkit/value/tensor_ops.hpp>
+#include <numkit/value/object.hpp>
 
 namespace numkit::table::detail {
 
@@ -198,7 +199,7 @@ Value makeMissingColumnLike(const Value &col, keel::usize nrows, keel::Allocator
         return c;
     }
     if (col.isObject() && nrows > 0u) {
-        const auto *s0 = col.objectStateAt(0u);
+        const auto *s0 = objects::stateAt(col, 0u);
         if (s0 && s0->native) {
             auto nanNative = s0->native->fromScalarDouble(keel::kNaN, effAlloc(mr));
             if (nanNative) {
@@ -207,7 +208,7 @@ Value makeMissingColumnLike(const Value &col, keel::usize nrows, keel::Allocator
                 for (keel::usize r = 0u; r < nrows; ++r) {
                     auto st = keel::make_arc_in<ObjectState>(effAlloc(mr), effAlloc(mr));
                     st->native = nanNative->clone(effAlloc(mr));
-                    elems.push_back(Value::object(col.objectClassNameRef(), keel::move(st), false, mr));
+                    elems.push_back(objects::create(objects::classNameRef(col), keel::move(st), false, mr));
                 }
                 return vertcat(keel::ArrayRef<Value>(elems.data(), elems.size()), mr);
             }
@@ -395,9 +396,9 @@ Value makeTimetableWithEnv(keel::ArrayRef<Value> args,
     }
     keel::usize startCol = 0u;
     if (dataEnd > 0u && args[0].isObject()
-        && (args[0].objectClassNameRef() == "datetime" || args[0].objectClassNameRef() == "duration")) {
+        && (objects::classNameRef(args[0]) == "datetime" || objects::classNameRef(args[0]) == "duration")) {
         p->rowTimes = (args[0].dims().rows() == 1u && args[0].dims().cols() > 1u)
-                    ? args[0].objectReshape(Dims(args[0].numel(), 1u), mr)
+                    ? objects::reshape(args[0], Dims(args[0].numel(), 1u), mr)
                     : args[0];
         p->nrows = args[0].numel();
         startCol = 1u;

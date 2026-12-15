@@ -7,6 +7,8 @@
 #include <numkit/value/error.hpp>
 #include <numkit/value/table_payload.hpp>
 #include <numkit/value/tensor_ops.hpp>
+#include <numkit/value/fn_handle.hpp>
+#include <numkit/value/object.hpp>
 
 #include <keel/array.h>
 #include <keel/memory.h>
@@ -215,14 +217,14 @@ TEST(TableCppApiTest, LitePluginContextIndexingAndVarfunRowfun)
     ctx.invoke("", "head", keel::ArrayRef<Value>(hArgs, 2u), 1u, keel::MutArrayRef<Value>(&hOut, 1u));
     EXPECT_DOUBLE_EQ(tbl::height(hOut).toScalar(), 1.0);
 
-    const Value vf = tbl::varfun(Value::funcHandle("fnDoubleSum"), t, {}, &ctx);
+    const Value vf = tbl::varfun(numkit::fn_handle::create("fnDoubleSum"), t, {}, &ctx);
     const auto *vfp = numkit::tablePayloadConst(vf);
     ASSERT_NE(vfp, nullptr);
     EXPECT_DOUBLE_EQ(vfp->cols[0].toScalar(), 3.0);
     EXPECT_DOUBLE_EQ(vfp->cols[1].toScalar(), 7.0);
 
     Value rfOpts[2] = {Value::fromString("OutputFormat"), Value::fromString("uniform")};
-    const Value rf = tbl::rowfun(Value::funcHandle("fnRowAdd"), t, keel::ArrayRef<Value>(rfOpts, 2u), &ctx);
+    const Value rf = tbl::rowfun(numkit::fn_handle::create("fnRowAdd"), t, keel::ArrayRef<Value>(rfOpts, 2u), &ctx);
     EXPECT_EQ(rf.dims().rows(), 2u);
     EXPECT_DOUBLE_EQ(rf.doubleData()[0], 4.0);
     EXPECT_DOUBLE_EQ(rf.doubleData()[1], 6.0);
@@ -255,7 +257,7 @@ TEST(TableCppApiTest, TimetableConstructionAndSync)
         for (keel::f64 d : sds) {
             auto st = keel::make_arc<numkit::ObjectState>();
             st->native = keel::make_arc<SerialTimePayload>(d);
-            elems.push_back(Value::object("datetime", keel::move(st), false));
+            elems.push_back(numkit::objects::create("datetime", keel::move(st), false));
         }
         return numkit::vertcat(keel::ArrayRef<numkit::Value>(elems.data(), elems.size()));
     };

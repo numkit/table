@@ -10,6 +10,7 @@
 
 #include <numkit/value/error.hpp>
 #include <numkit/value/tensor_ops.hpp>
+#include <numkit/value/object.hpp>
 
 namespace numkit::table {
 
@@ -29,7 +30,7 @@ Value retime(const Value &tt, const Value &newTimeBasisVal, const Value &methodV
         return makeTableValue(p->cloneTable(alloc), mr);
 
     auto getYMD = [&](keel::usize r, keel::i32 &y, keel::i32 &m, keel::i32 &q) {
-        const auto *st = p->rowTimes.objectStateAt(r);
+        const auto *st = objects::stateAt(p->rowTimes, r);
         const keel::f64 sd = (st && st->native) ? st->native->asDouble() : 0.0;
         const keel::CivilDateTime dt = keel::decompose_serial_day(sd);
         y = keel::as<keel::i32>(dt.year);
@@ -40,7 +41,7 @@ Value retime(const Value &tt, const Value &newTimeBasisVal, const Value &methodV
         const keel::i32 m = (q - 1) * 3 + 1;
         const keel::f64 sd = keel::compose_serial_day(
             keel::as<keel::f64>(y), keel::as<keel::f64>(m), 1.0);
-        const auto *origSt = p->rowTimes.objectStateAt(0u);
+        const auto *origSt = objects::stateAt(p->rowTimes, 0u);
         auto st = keel::make_arc_in<ObjectState>(alloc, alloc);
         if (origSt) {
             for (auto entry : origSt->props)
@@ -50,7 +51,7 @@ Value retime(const Value &tt, const Value &newTimeBasisVal, const Value &methodV
                 if (!st->native) st->native = origSt->native->clone(alloc);
             }
         }
-        return Value::object("datetime", keel::move(st), false, alloc);
+        return objects::create("datetime", keel::move(st), false, alloc);
     };
 
     struct Bucket { keel::i32 y; keel::i32 b; keel::Array<keel::usize> rows; };
@@ -126,7 +127,7 @@ Value synchronize(const Value &tt1, keel::ArrayRef<Value> opts, keel::Allocator 
         throw Error("synchronize: requires at least one timetable", 0, 0, "synchronize", "", "numkit:synchronize:minrhs");
 
     auto getSd = [](const Value &rt, keel::usize r) -> keel::f64 {
-        const auto *st = rt.objectStateAt(r);
+        const auto *st = objects::stateAt(rt, r);
         return (st && st->native) ? st->native->asDouble() : keel::kNaN;
     };
     keel::Array<keel::f64> allSd(alloc);

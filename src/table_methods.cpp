@@ -12,6 +12,7 @@
 
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
+#include <numkit/value/object.hpp>
 
 namespace numkit::table {
 
@@ -99,7 +100,7 @@ void methodSummary(Value &self, keel::ArrayRef<Value>, keel::usize nargout,
         sz.doubleDataMut()[1] = keel::as<keel::f64>(col.dims().cols());
         vs.field("Size") = keel::move(sz);
         vs.field("Type") = col.isObject()
-                         ? Value::fromString(col.objectClassNameRef(), mr)
+                         ? Value::fromString(objects::classNameRef(col), mr)
                          : Value::fromString(mtypeName(col.type()), mr);
         if (col.isNumeric() && col.numel() > 0u) {
             keel::f64 mn = keel::kInf, mx = -keel::kInf;

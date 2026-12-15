@@ -9,6 +9,7 @@
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/datatypes.hpp>
 #include <numkit/value/error.hpp>
+#include <numkit/value/fn_handle.hpp>
 
 namespace numkit::table {
 
@@ -95,7 +96,7 @@ Value varfun(const Value &func, const Value &t, keel::ArrayRef<Value> opts,
             if (!isGrp[j]) inCols.push_back(j);
     }
 
-    const keel::StringRef rawFnName = func.funcHandleNameRef();
+    const keel::StringRef rawFnName = fn_handle::nameRef(func);
     const keel::StringRef fnPrefix = (isValidFieldName(rawFnName) && !rawFnName.starts_with("__anon"))
         ? rawFnName
         : keel::StringRef("Fun");

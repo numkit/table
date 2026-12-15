@@ -14,6 +14,7 @@
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/subscripts.hpp>
+#include <numkit/value/object.hpp>
 
 namespace numkit::table {
 
@@ -98,14 +99,14 @@ Value istimetable(const Value &x, keel::Allocator *mr)
 {
     const TablePayload *p = detail::tableCst(x);
     const bool ok = (p != nullptr && p->isTimetable)
-                 || (x.isObject() && x.objectClassNameRef() == "timetable");
+                 || (x.isObject() && objects::classNameRef(x) == "timetable");
     return Value::logicalScalar(ok, mr);
 }
 
 Value istabular(const Value &x, keel::Allocator *mr)
 {
     const bool ok = detail::tableCst(x) != nullptr
-                 || (x.isObject() && x.objectClassNameRef() == "timetable");
+                 || (x.isObject() && objects::classNameRef(x) == "timetable");
     return Value::logicalScalar(ok, mr);
 }
 

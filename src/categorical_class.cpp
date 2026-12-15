@@ -12,6 +12,7 @@
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/broadcast.hpp>
 #include <numkit/value/error.hpp>
+#include <numkit/value/object.hpp>
 
 namespace numkit::table {
 
@@ -45,8 +46,8 @@ Value makeCategoricalArray(const Dims &d,
         p->schema = keel::move(schema);
         p->code = codes[0u];
         st->native = keel::move(p);
-        Value obj = Value::object("categorical", keel::move(st), false, mr);
-        obj.setObjectMeta(keel::move(meta));
+        Value obj = objects::create("categorical", keel::move(st), false, mr);
+        objects::setMeta(obj, keel::move(meta));
         return obj;
     }
     keel::Array<keel::Arc<ObjectState>> states(alloc);
@@ -59,27 +60,27 @@ Value makeCategoricalArray(const Dims &d,
         st->native = keel::move(p);
         states.push_back(keel::move(st));
     }
-    Value arr = Value::objectArray("categorical", d, keel::move(states), false, mr);
-    arr.setObjectMeta(keel::move(meta));
+    Value arr = objects::createArray("categorical", d, keel::move(states), false, mr);
+    objects::setMeta(arr, keel::move(meta));
     return arr;
 }
 
 const CatSchema *firstCatSchema(const Value &c) noexcept
 {
-    if (!c.isObject() || c.objectClassNameRef() != "categorical")
+    if (!c.isObject() || objects::classNameRef(c) != "categorical")
         return nullptr;
-    if (c.objectCount() > 0u) {
+    if (objects::count(c) > 0u) {
         const auto *el = catElem(c, 0u);
         if (el && el->schema)
             return el->schema.get();
     }
-    const auto *meta = c.objectMetaConst();
+    const auto *meta = objects::metaConst(c);
     return meta ? static_cast<const CatElemPayload *>(meta)->schema.get() : nullptr;
 }
 
 const CatSchema *requireCategorical(const Value &c, const char *fn)
 {
-    if (!c.isObject() || c.objectClassNameRef() != "categorical") {
+    if (!c.isObject() || objects::classNameRef(c) != "categorical") {
         throw Error(keel::format("{}: expected categorical array, got '{}'", fn, mtypeName(c.type())),
                     0, 0, fn, "", keel::format_small<96>("numkit:{}:invalidInput", fn));
     }
@@ -132,7 +133,7 @@ void extractCatInputs(const Value &a,
                       keel::Allocator *alloc)
 {
     allNumeric = (a.isNumeric() || a.isLogical());
-    if (a.isObject() && a.objectClassNameRef() == "categorical") {
+    if (a.isObject() && objects::classNameRef(a) == "categorical") {
         outDims = a.dims();
         items.reserve(a.numel());
         for (keel::usize i = 0u; i < a.numel(); ++i) {
@@ -230,7 +231,7 @@ Dims effectiveCatCompareDims(const Value &v) noexcept
 
 Value evalCategoricalCompare(keel::i32 cmpMode, const Value &lhs, const Value &rhs, keel::Allocator *mr)
 {
-    const bool lhsCat = lhs.isObject() && lhs.objectClassNameRef() == "categorical";
+    const bool lhsCat = lhs.isObject() && objects::classNameRef(lhs) == "categorical";
     const Value &catRef = lhsCat ? lhs : rhs;
     const CatSchema *baseSchema = firstCatSchema(catRef);
     const bool ordinalReq = (cmpMode >= 2);
@@ -250,7 +251,7 @@ Value evalCategoricalCompare(keel::i32 cmpMode, const Value &lhs, const Value &r
         return createForDims(dOut, ValueType::LOGICAL, mr);
 
     auto readCode = [&](const Value &operand, keel::usize idx, bool &isMiss) -> keel::u32 {
-        if (operand.isObject() && operand.objectClassNameRef() == "categorical") {
+        if (operand.isObject() && objects::classNameRef(operand) == "categorical") {
             const auto *el = catElem(operand, idx);
             if (!el || !el->schema || el->code == 0u || el->code > el->schema->categories.size()) {
                 isMiss = true;
@@ -360,12 +361,12 @@ keel::String formatCategoricalDisplay(const Value &self)
 
 Value iscategorical(const Value &x, keel::Allocator *mr)
 {
-    return Value::logicalScalar(x.isObject() && x.objectClassNameRef() == "categorical", mr);
+    return Value::logicalScalar(x.isObject() && objects::classNameRef(x) == "categorical", mr);
 }
 
 Value isordinal(const Value &c, keel::Allocator *mr)
 {
-    if (c.isUnset() || !c.isObject() || c.objectClassNameRef() != "categorical")
+    if (c.isUnset() || !c.isObject() || objects::classNameRef(c) != "categorical")
         return Value::logicalScalar(false, mr);
     const CatSchema *s = firstCatSchema(c);
     return Value::logicalScalar(s && s->isOrdinal, mr);

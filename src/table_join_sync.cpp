@@ -13,6 +13,7 @@
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/subscripts.hpp>
+#include <numkit/value/object.hpp>
 
 namespace numkit::table {
 
@@ -87,8 +88,8 @@ bool joinRowKeysMatch(const TablePayload *lp, const TablePayload *rp,
         const Value &lc = lp->cols[lKeyCols[k]];
         const Value &rc = rp->cols[rKeyCols[k]];
         if (lc.isObject() && rc.isObject()) {
-            const auto *s1 = lc.objectStateAt(lr);
-            const auto *s2 = rc.objectStateAt(rr);
+            const auto *s1 = objects::stateAt(lc, lr);
+            const auto *s2 = objects::stateAt(rc, rr);
             if (s1 && s1->native && s2 && s2->native) {
                 const keel::f64 d1 = s1->native->asDouble();
                 const keel::f64 d2 = s2->native->asDouble();

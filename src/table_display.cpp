@@ -6,6 +6,7 @@
 #include <keel/arena.h>
 #include <keel/format.h>
 #include <keel/math.h>
+#include <numkit/value/object.hpp>
 
 namespace numkit::table::detail {
 
@@ -72,7 +73,7 @@ keel::String formatTableCell(const Value &col, keel::usize row)
         return os;
     }
     if (col.isObject())
-        return keel::format("<{}>", col.objectClassNameRef());
+        return keel::format("<{}>", numkit::objects::classNameRef(col));
     return keel::format("<{}>", mtypeName(col.type()));
 }
 
@@ -108,8 +109,8 @@ keel::i32 compareColumnRows(const Value &col, keel::usize r1, keel::usize r2)
         }
     }
     if (col.isObject()) {
-        const auto *s1 = col.objectStateAt(r1);
-        const auto *s2 = col.objectStateAt(r2);
+        const auto *s1 = numkit::objects::stateAt(col, r1);
+        const auto *s2 = numkit::objects::stateAt(col, r2);
         if (s1 && s1->native && s2 && s2->native) {
             try {
                 const keel::f64 a = s1->native->asDouble();

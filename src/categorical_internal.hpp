@@ -71,7 +71,7 @@ struct CatElemPayload final : NativePayload
 
 inline const CatElemPayload *catElem(const Value &v, keel::usize i) noexcept
 {
-    const auto *st = v.objectStateAt(i);
+    const auto *st = numkit::objects::stateAt(v, i);
     return (st && st->native) ? static_cast<const CatElemPayload *>(st->native.get()) : nullptr;
 }
 

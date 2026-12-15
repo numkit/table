@@ -12,6 +12,7 @@
 #include <numkit/value/dims_args.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/datatypes.hpp>
+#include <numkit/value/object.hpp>
 
 namespace numkit::table {
 
@@ -418,10 +419,10 @@ namespace {
 
 keel::Arc<CatSchema> catSchemaArc(const Value &c)
 {
-    if (c.objectCount() > 0u) {
+    if (objects::count(c) > 0u) {
         if (const auto *el = catElem(c, 0u); el && el->schema) return el->schema;
     }
-    if (const auto *meta = c.objectMetaConst()) {
+    if (const auto *meta = objects::metaConst(c)) {
         if (const auto *cm = static_cast<const CatElemPayload *>(meta); cm->schema) return cm->schema;
     }
     return {};
@@ -453,7 +454,7 @@ void collectIndicatorTexts(const Value &ind, keel::Array<keel::String> &out, kee
         for (keel::usize i = 0u; i < ind.numel(); ++i) collectIndicatorTexts(ind.cellAt(i), out, alloc);
         return;
     }
-    if (ind.isObject() && ind.objectClassNameRef() == "categorical") {
+    if (ind.isObject() && objects::classNameRef(ind) == "categorical") {
         for (keel::usize i = 0u; i < ind.numel(); ++i) {
             const auto *el = catElem(ind, i);
             if (el && el->schema && el->code >= 1u && el->code <= el->schema->categories.size())
