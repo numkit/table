@@ -57,7 +57,7 @@ if(NOT TARGET keel::keel)
     find_package(keel QUIET CONFIG)
 endif()
 if(NOT TARGET keel::keel)
-    FetchContent_Declare(keel GIT_REPOSITORY https://github.com/keelcpp/keel.git GIT_TAG main)
+    FetchContent_Declare(keel GIT_REPOSITORY https://github.com/keelcpp/keel.git GIT_TAG 8fe93d397292dd3cb61f788c90e9f77fad3e4608)
     FetchContent_MakeAvailable(keel)
 endif()
 
