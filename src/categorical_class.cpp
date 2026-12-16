@@ -81,7 +81,7 @@ const CatSchema *firstCatSchema(const Value &c) noexcept
     return meta ? static_cast<const CatElemPayload *>(meta)->schema.get() : nullptr;
 }
 
-const CatSchema *requireCategorical(const Value &c, const char *fn)
+const CatSchema *requireCategorical(const Value &c, keel::StringRef fn)
 {
     if (!c.isObject() || objects::classNameRef(c) != "categorical") {
         throw Error(keel::format("{}: expected categorical array, got '{}'", fn, mtypeName(c.type())),
@@ -161,7 +161,7 @@ void extractCatInputs(const Value &a,
         }
         const keel::usize nr = a.dims().rows(), nc = a.dims().cols();
         outDims = Dims(nr, 1u);
-        const char *cd = a.data<char>();
+        const keel::ArrayRef<char> cd = a.span<char>();
         items.reserve(nr);
         for (keel::usize r = 0u; r < nr; ++r) {
             keel::String s(alloc);
@@ -557,7 +557,7 @@ void registerCategoricalClass(PluginContext &ctx)
         return categorical(args[0], args.slice(1u), mr);
     };
 
-    auto add0 = [&](const char *mname, Value (*fn)(const Value &, keel::Allocator *)) {
+    auto add0 = [&](keel::StringRef mname, Value (*fn)(const Value &, keel::Allocator *)) {
         cls.methods.put(keel::String::from(mname, clsAlloc),
             [mname, fn](Value &self, keel::ArrayRef<Value>, keel::usize nargout, keel::MutArrayRef<Value> out, CallContext &c) {
                 argcheck::checkNargout(nargout, 1u, mname);
@@ -569,7 +569,7 @@ void registerCategoricalClass(PluginContext &ctx)
     add0("isundefined", &isundefined);
     add0("double",      &categoricalToDouble);
 
-    auto add1Opt = [&](const char *mname, Value (*fn)(const Value &, const Value &, keel::Allocator *)) {
+    auto add1Opt = [&](keel::StringRef mname, Value (*fn)(const Value &, const Value &, keel::Allocator *)) {
         cls.methods.put(keel::String::from(mname, clsAlloc),
             [mname, fn](Value &self, keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> out, CallContext &c) {
                 argcheck::checkNargin(1u + args.size(), 1u, 2u, mname);
@@ -581,7 +581,7 @@ void registerCategoricalClass(PluginContext &ctx)
     add1Opt("reordercats", &reordercats);
     add1Opt("countcats",   &countcats);
 
-    auto putM = [&](const char *mname, auto &&fn) {
+    auto putM = [&](keel::StringRef mname, auto &&fn) {
         cls.methods.put(keel::String::from(mname, clsAlloc), fn);
     };
     putM("categories", [](Value &s, keel::ArrayRef<Value> a, keel::usize no, keel::MutArrayRef<Value> o, CallContext &c) {
@@ -622,7 +622,7 @@ void registerCategoricalClass(PluginContext &ctx)
         out[0] = Value::fromString(s, ctxAlloc(c.engine));
     });
     for (keel::usize m = 0u; m < 6u; ++m) {
-        static constexpr const char *kCmpOps[6] = {"eq", "ne", "lt", "le", "gt", "ge"};
+        static constexpr keel::StringRef kCmpOps[6] = {"eq", "ne", "lt", "le", "gt", "ge"};
         const keel::i32 mode = keel::as<keel::i32>(m);
         cls.ops.put(keel::String::from(kCmpOps[m], clsAlloc),
             [mode](Value &, keel::ArrayRef<Value> args, keel::usize, keel::MutArrayRef<Value> out, CallContext &c) {

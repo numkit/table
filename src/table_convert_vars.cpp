@@ -22,7 +22,7 @@ namespace numkit::table {
 
 namespace {
 
-const TablePayload *requireTable(const Value &v, const char *fn)
+const TablePayload *requireTable(const Value &v, keel::StringRef fn)
 {
     const TablePayload *p = detail::tableCst(v);
     if (!p)
@@ -66,7 +66,7 @@ void applyTableMetaOpts(TablePayload *p,
                         keel::ArrayRef<Value> opts,
                         keel::usize nr,
                         keel::usize nc,
-                        const char *fn,
+                        keel::StringRef fn,
                         keel::Allocator *alloc)
 {
     argcheck::ArgParser(opts, fn, 2u)

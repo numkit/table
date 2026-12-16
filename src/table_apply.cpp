@@ -16,7 +16,7 @@ namespace numkit::table {
 
 namespace {
 
-const TablePayload *requireApplyTable(const Value &v, const char *fn)
+const TablePayload *requireApplyTable(const Value &v, keel::StringRef fn)
 {
     const TablePayload *p = detail::tableCst(v);
     if (!p)

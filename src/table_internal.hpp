@@ -51,7 +51,7 @@ keel::Array<keel::usize> resolveTableSubscript(const Value &sub,
                                                keel::usize limit,
                                                const keel::Array<keel::String> &names,
                                                bool isColDim,
-                                               const char *fn);
+                                               keel::StringRef fn);
 Value extractBraceArray(const TablePayload *p,
                         keel::ArrayRef<keel::usize> rIdx,
                         keel::ArrayRef<keel::usize> colIdx,

@@ -20,7 +20,7 @@ namespace numkit::table {
 
 namespace {
 
-const TablePayload *requireMethodTable(const Value &v, const char *fn)
+const TablePayload *requireMethodTable(const Value &v, keel::StringRef fn)
 {
     const TablePayload *p = detail::tableCst(v);
     if (!p)
@@ -33,7 +33,7 @@ keel::Array<keel::usize> sortOrderImpl(const TablePayload *p,
                                        const Value *varsArg,
                                        const Value *dirArg,
                                        bool defaultDesc,
-                                       const char *fn,
+                                       keel::StringRef fn,
                                        keel::Allocator *alloc)
 {
     keel::Array<keel::usize> sortCols(alloc);

@@ -52,7 +52,7 @@ keel::Array<keel::u32> readCodes(const Value &c, keel::Allocator *alloc)
     return codes;
 }
 
-keel::String allocSingleTextName(const Value &v, const char *fn, keel::Allocator *alloc)
+keel::String allocSingleTextName(const Value &v, keel::StringRef fn, keel::Allocator *alloc)
 {
     auto names = TablePayload::extractNames(v, fn, "catname", alloc);
     if (names.size() != 1u || names[0].empty())
@@ -444,7 +444,7 @@ void collectIndicatorTexts(const Value &ind, keel::Array<keel::String> &out, kee
             return;
         }
         const keel::usize nr = ind.dims().rows(), nc = ind.dims().cols();
-        const char *cd = ind.data<char>();
+        const keel::ArrayRef<char> cd = ind.span<char>();
         for (keel::usize r = 0u; r < nr; ++r) {
             keel::String s(alloc);
             for (keel::usize c = 0u; c < nc; ++c) s.push_back(cd[r + c * nr]);

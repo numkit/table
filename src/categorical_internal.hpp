@@ -80,7 +80,7 @@ Value makeCategoricalArray(const Dims &d,
                            const keel::Array<keel::u32> &codes,
                            keel::Allocator *mr);
 const CatSchema *firstCatSchema(const Value &c) noexcept;
-const CatSchema *requireCategorical(const Value &c, const char *fn);
+const CatSchema *requireCategorical(const Value &c, keel::StringRef fn);
 Value categoricalToDouble(const Value &c, keel::Allocator *mr);
 void attachCategoricalCleaningMethods(BuiltinClass &cls);
 

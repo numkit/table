@@ -42,7 +42,7 @@ keel::String formatTableCell(const Value &col, keel::usize row)
         keel::String s;
         s.reserve(nc + 2u);
         s.push_back('\'');
-        const char *cd = col.data<char>();
+        const keel::ArrayRef<char> cd = col.span<char>();
         for (keel::usize j = 0u; j < nc; ++j)
             s.push_back(cd[row + j * nr]);
         s.push_back('\'');

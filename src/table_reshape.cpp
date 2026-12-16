@@ -19,7 +19,7 @@ namespace numkit::table {
 
 namespace {
 
-const TablePayload *requireReshapeTable(const Value &v, const char *fn)
+const TablePayload *requireReshapeTable(const Value &v, keel::StringRef fn)
 {
     const TablePayload *p = detail::tableCst(v);
     if (!p)

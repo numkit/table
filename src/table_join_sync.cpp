@@ -32,7 +32,7 @@ struct JoinKeySpec {
 };
 
 JoinKeySpec parseJoinKeys(const TablePayload *lp, const TablePayload *rp,
-                          keel::ArrayRef<Value> opts, const char *fn, keel::Allocator *alloc)
+                          keel::ArrayRef<Value> opts, keel::StringRef fn, keel::Allocator *alloc)
 {
     JoinKeySpec spec(alloc);
     keel::Array<keel::String> leftKeys(alloc), rightKeys(alloc);

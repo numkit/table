@@ -72,7 +72,7 @@ keel::Array<keel::usize> resolveTableSubscript(const Value &sub,
                                                keel::usize limit,
                                                const keel::Array<keel::String> &names,
                                                bool isColDim,
-                                               const char *fn)
+                                               keel::StringRef fn)
 {
     if (sub.isChar() && sub.toString() == ":") {
         keel::Array<keel::usize> idx;
