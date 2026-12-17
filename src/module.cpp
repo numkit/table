@@ -122,6 +122,11 @@ void install(PluginContext &ctx)
 } // namespace numkit::table
 
 #if !defined(NUMKIT_TABLE_STATIC)
+extern "C" NUMKIT_PLUGIN_EXPORT keel::u32 numkit_plugin_abi_version() noexcept
+{
+    return NUMKIT_PLUGIN_ABI_VERSION;
+}
+
 extern "C" NUMKIT_PLUGIN_EXPORT bool numkit_plugin_init(numkit::PluginContext &ctx)
 {
     if (ctx.abiVersion() != NUMKIT_PLUGIN_ABI_VERSION) {
