@@ -144,7 +144,7 @@ Value array2table(const Value &a, keel::ArrayRef<Value> opts, keel::Allocator *m
 {
     if (opts.size() > 6u)
         argcheck::checkNargin(1u + opts.size(), 1u, 7u, "array2table");
-    if (a.dims().ndim() > 2u)
+    if (a.dims().ndim() > 2)
         throw Error("array2table: input array must be 2-D",
                     0, 0, "array2table", "", "numkit:array2table:not2D");
     keel::Allocator *alloc = detail::effAlloc(mr);
@@ -166,7 +166,7 @@ Value cell2table(const Value &c, keel::ArrayRef<Value> opts, keel::Allocator *mr
 {
     if (opts.size() > 6u)
         argcheck::checkNargin(1u + opts.size(), 1u, 7u, "cell2table");
-    if (!c.isCell() || c.dims().ndim() > 2u)
+    if (!c.isCell() || c.dims().ndim() > 2)
         throw Error("cell2table: first argument must be a 2-D cell array",
                     0, 0, "cell2table", "", "numkit:cell2table:notACell");
     keel::Allocator *alloc = detail::effAlloc(mr);
